@@ -1,0 +1,85 @@
+# Toon reels: cel-shaded Blender shorts, built in code
+
+Vertical (1080×1920) toon-shaded 3D shorts in the style of the "Never Keep Koi
+in a Tank" explainer. The style uses flat pastel colours, a hard two-tone cel
+shade, black ink outlines, simple primitive props, a slow camera, and 2D
+graphics on top. Every scene is a Python script, so Claude can write and
+iterate on them.
+
+## The cel shader (`toonreel/toon.py`)
+
+This is the BlenderVitals "Toon Shader in 1 Minute" recipe, done in code:
+
+| Tutorial step | Code |
+|---|---|
+| Sun light, strength 5 | `lights_and_sky()` keyframes the sun up to 5 |
+| Diffuse BSDF → Shader to RGB → Color Ramp | `Toon.material(color)` |
+| Ramp set to *Constant*, right stop at 0.5 | `ramp.color_ramp.interpolation = "CONSTANT"` |
+| Shadow = same colour with lower value | `shadow_of(color, value_factor)`. The tutorial uses ÷3; the default here is ×0.62, which matches the softer reference look. Pass `Toon(shadow_value=0.33)` for the tutorial's exact look. |
+| Colour management → Standard | `setup_render()` |
+| Black emission outline material with backface culling | `Toon.ink` |
+| Solidify modifier, flip normals, material offset 1 | `Toon.outline(obj, thickness)` |
+
+There is one addition to the tutorial. Every ramp output is multiplied by a
+shared **DayTint** node group, so one keyframed colour can tint the whole
+scene for night, dawn and day. A constant ramp can't do that by itself.
+
+EEVEE is required, because Shader to RGB is an EEVEE-only node.
+
+## The house timelapse (`scenes/house_timelapse.py`)
+
+A 10-second short at 30 fps. A builder puts up a house overnight while the
+camera orbits about 330°. The sky goes from night to dawn to day, and a
+floodlight is on until sunrise.
+
+The build, in order:
+
+1. Foundation
+2. Six courses of walls, laid around the house like bricks
+3. Door and windows
+4. A ladder goes up, then the gables
+5. The roof slabs drop in, followed by the ridge and chimney
+6. Path stones, bushes, a picket fence and a mailbox
+
+The builder "teleports" between work spots, timelapse style, swinging a hammer.
+
+`toonreel/compose.py` adds the reference-style 2D layer: a "▶▶ 4:30 AM"
+fast-forward clock chip, a moon/sun icon, and bold captions that pop in.
+Then it encodes an H.264 MP4.
+
+## Running it
+
+Set up once:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+On a headless Linux box, EEVEE also needs Mesa's EGL:
+
+```bash
+sudo apt-get install -y libegl1 libgl1-mesa-dri libgles2 libxkbcommon0 libsm6 libxi6 libxrender1 libxxf86vm1 libxfixes3
+```
+
+Render one test frame at half size:
+
+```bash
+.venv/bin/python scenes/house_timelapse.py --still 200 --scale 50 --out out/test
+```
+
+Render all 300 frames:
+
+```bash
+.venv/bin/python scenes/house_timelapse.py --out out/house/frames --samples 8
+```
+
+Add the overlays and encode:
+
+```bash
+.venv/bin/python -m toonreel.compose --frames out/house/frames --out out/house/house_timelapse.mp4
+```
+
+To open the scene in the Blender app, add `--blend out/house.blend`.
+
+Render speed: on a CPU-only container, a full-size frame takes about 15–25 s.
+On a desktop GPU it takes well under a second.
