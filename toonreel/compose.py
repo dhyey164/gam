@@ -124,19 +124,21 @@ def main():
     ap.add_argument("--frames", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--total", type=int, default=300, help="frame count of the full shot")
     a = ap.parse_args()
     files = sorted(glob.glob(os.path.join(a.frames, "[0-9]*.png")))
     assert files, "no frames found"
-    n = len(files)
+    n = a.total or len(files)
     with tempfile.TemporaryDirectory() as tmp:
-        for i, fp in enumerate(files):
-            compose_frame(Image.open(fp), i, n).save(os.path.join(tmp, f"{i:04d}.png"))
+        for k, fp in enumerate(files):
+            i = int(os.path.basename(fp).split(".")[0]) - 1  # time overlays by frame number
+            compose_frame(Image.open(fp), i, n).save(os.path.join(tmp, f"{k:04d}.png"))
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(a.fps),
                         "-i", os.path.join(tmp, "%04d.png"), "-c:v", "libx264",
                         "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p",
                         "-movflags", "+faststart", a.out], check=True)
-    print("wrote", a.out, f"({n} frames)")
+    print("wrote", a.out, f"({len(files)} of {n} frames)")
 
 
 if __name__ == "__main__":
