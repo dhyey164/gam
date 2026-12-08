@@ -125,7 +125,15 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--total", type=int, default=300, help="frame count of the full shot")
+    ap.add_argument("--captions", default=None,
+                    help='"start-end:text|start-end:text", e.g. "8-92:one night,|98-182:one crew,"')
     a = ap.parse_args()
+    if a.captions:
+        CAPTIONS[:] = []
+        for part in a.captions.split("|"):
+            rng_, text = part.split(":", 1)
+            s0, e0 = rng_.split("-")
+            CAPTIONS.append((int(s0), int(e0), text))
     files = sorted(glob.glob(os.path.join(a.frames, "[0-9]*.png")))
     assert files, "no frames found"
     n = a.total or len(files)

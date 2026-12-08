@@ -32,6 +32,8 @@ def place(buf, clip, at, gain=1.0, pan=0.0):
     i = int(at * SR)
     if i >= buf.shape[0] or i + len(clip) <= 0:
         return
+    if i < 0:  # starts before t=0: keep only the audible part
+        clip, i = clip[-i:], 0
     j = min(buf.shape[0], i + len(clip))
     c = clip[: j - i] * gain
     tail = min(len(c), int(0.006 * SR))  # de-click: fade the last few ms
@@ -129,6 +131,23 @@ def sfx_chime():
     return out
 
 
+def sfx_creak():
+    t = t_axis(0.35)
+    f = 140 + 60 * np.sin(np.linspace(0, 3, len(t)))
+    w = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.4
+    return lowpass(w, 1200) * env(len(t), 0.05, 0.2)
+
+
+def sfx_truck(dur=1.7):
+    t = t_axis(dur)
+    f = 62 - 10 * (t / dur)                 # pitch drops as it pulls away
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    w = np.sin(ph) + 0.6 * np.sin(2 * ph) + 0.3 * np.sin(3 * ph + 0.5)
+    w *= 1 + 0.25 * np.sin(2 * np.pi * 9 * t)  # engine chug
+    shape = np.minimum(1, t / 0.25) * np.exp(-np.maximum(0, t - 0.5) / 0.6)
+    return lowpass(w, 500) * shape
+
+
 def crickets(dur):
     t = t_axis(dur)
     out = np.zeros_like(t)
@@ -149,7 +168,7 @@ def bird(f0):
 
 
 # ----------------------------------------------------------------- mix
-def build(events, fps, frames, sunrise=(105, 125), bpm=112):
+def build(events, fps, frames, sunrise=(105, 125), bpm=112, chime_frame=272):
     dur = frames / fps + 1.2
     n = int(dur * SR)
     music = np.zeros((n, 2))
@@ -194,22 +213,35 @@ def build(events, fps, frames, sunrise=(105, 125), bpm=112):
         tb += rng.choice([0.16, 0.18, 0.9, 1.3])
 
     fx = np.zeros((n, 2))
-    seen = set()
+    last = {}
+    dense = sum(e["kind"] == "pop" for e in events) > 120   # busy scenes: thin out pops
+
+    def free(kind, frame, gap):
+        if frame - last.get(kind, -99) < gap:
+            return False
+        last[kind] = frame
+        return True
+
     for e in events:
         at = (e["frame"] - 1) / fps
-        if e["kind"] == "pop":
-            if e["frame"] in seen:  # several parts on the same frame -> one pop
-                continue
-            seen.add(e["frame"])
-            pitch = 0.8 + 0.6 * (e["frame"] / frames)  # rises as the house grows
-            place(fx, sfx_pop(pitch), at, 0.30, pan=rng.uniform(-0.4, 0.4))
-        elif e["kind"] == "hammer":
-            place(fx, sfx_hammer(), at, 0.22, pan=rng.uniform(-0.3, 0.3))
-        elif e["kind"] == "whoosh":
+        k, fr = e["kind"], e["frame"]
+        if k == "pop" and free("pop", fr, 2 if dense else 1):
+            pitch = 0.8 + 0.6 * (fr / frames)  # rises as the house grows
+            place(fx, sfx_pop(pitch), at, 0.22 if dense else 0.30, pan=rng.uniform(-0.4, 0.4))
+        elif k == "hammer" and free("hammer", fr, 2):
+            place(fx, sfx_hammer(), at, 0.2, pan=rng.uniform(-0.3, 0.3))
+        elif k == "whoosh":
             place(fx, sfx_whoosh(), at, 0.5)
-        elif e["kind"] == "thud":
-            place(fx, sfx_thud(), at, 0.6)
-    place(fx, sfx_chime(), 272 / fps, 0.35)
+        elif k == "drop" and free("drop", fr, 2):
+            place(fx, sfx_whoosh(0.18), at, 0.22)
+        elif k == "thud" and free("thud", fr, 2):
+            place(fx, sfx_thud(), at, 0.35 if dense else 0.6)
+        elif k == "raise":
+            place(fx, sfx_creak(), at - 0.2, 0.35)
+            place(fx, sfx_thud(), at, 0.75)
+        elif k == "truck":
+            place(fx, sfx_truck(), at, 0.55)
+    place(fx, sfx_chime(), chime_frame / fps, 0.35)
 
     mix = music + amb + fx
     # gentle fade in/out, then normalise
@@ -238,9 +270,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--events", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--chime", type=int, default=272, help="frame of the finishing chime")
     a = ap.parse_args()
     d = json.load(open(a.events))
-    write_wav(a.out, build(d["events"], d["fps"], d["frames"]))
+    write_wav(a.out, build(d["events"], d["fps"], d["frames"], chime_frame=a.chime))
     print("wrote", a.out)
 
 

@@ -47,6 +47,51 @@ The builder "teleports" between work spots, timelapse style, swinging a hammer.
 fast-forward clock chip, a moon/sun icon, and bold captions that pop in.
 Then it encodes an H.264 MP4.
 
+## v2: full-scale build (`scenes/house_build.py`)
+
+This version is the same style at real scale, with much more detail:
+
+- **The house:** 10 × 7.5 m, with 3.2 m walls, a raised floor, a 35° roof and a front porch. A crew of three workers, each 1.8 m tall, builds it.
+- **The build sequence:**
+  1. Footings, stem walls and sill plates
+  2. Floor joists and subfloor sheets
+  3. Stud walls with headers, cripples and sills, framed flat on the deck and tilted up
+  4. Interior partitions
+  5. Roof trusses lowered one at a time, then the ridge board
+  6. OSB sheathing on the walls and roof
+  7. A brick chimney, course by course
+  8. Shingles laid row by row, with rakes, fascia, soffits and gutters
+  9. Lap siding with corner boards
+  10. Trimmed windows with muntins and louvred shutters, and panelled doors
+  11. The porch: deck boards, posts, railings, steps and a shed roof
+  12. Sod rolled out over the dirt, then the driveway, pavers, plantings and a mailbox
+- **The site:** floodlight towers for the night shift, a cement mixer, a wheelbarrow, a dumpster, a portable toilet, lumber stacks, cones, scaffolding, and a pickup truck that drives off at the end.
+- **The neighbourhood:** a street with curbs, sidewalks and a centre line; street lamps and power lines; neighbour houses whose windows glow at night and switch off at dawn; fences; trees and a distant treeline; hills; clouds; stars and a moon.
+
+Commands for this version:
+
+```bash
+.venv/bin/python scenes/house_build.py --stills 40,150,290 --scale 50 --out out/v2/test
+```
+
+```bash
+.venv/bin/python scenes/house_build.py --out out/v2/frames --samples 8
+```
+
+```bash
+.venv/bin/python scenes/house_build.py --events out/v2/events.json
+```
+
+```bash
+.venv/bin/python -m toonreel.audio --events out/v2/events.json --out out/v2/audio.wav --chime 284
+```
+
+```bash
+.venv/bin/python -m toonreel.compose --frames out/v2/frames --out out/v2/video.mp4 --captions "8-92:one night,|98-182:one crew,|190-296:one home."
+```
+
+Then mux the audio and video with the same `ffmpeg` command as v1 (in the house-timelapse commands below).
+
 ## Running it
 
 Set up once:

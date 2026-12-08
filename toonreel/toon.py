@@ -190,6 +190,89 @@ def poly_mesh(name, verts, faces, smooth=False):
     return _finish(name, bm, smooth)
 
 
+class MB:
+    """Mesh builder: merge many boxes/beams/cylinders into one object.
+
+    Separate islands in one mesh still get their own outline from the
+    Solidify hull, so a row of shingles or a wall of studs stays one object.
+    """
+
+    def __init__(self):
+        from mathutils import Matrix, Vector  # noqa: F401  (bpy-side import)
+        self.bm = bmesh.new()
+
+    @staticmethod
+    def _rot4(rot):
+        from mathutils import Euler, Matrix
+        if rot is None:
+            return Matrix.Identity(4)
+        if isinstance(rot, Matrix):
+            return rot.to_4x4()
+        return Euler(rot).to_matrix().to_4x4()
+
+    def box(self, center, size, rot=None):
+        from mathutils import Matrix, Vector
+        M = Matrix.Translation(Vector(center)) @ self._rot4(rot) @ Matrix.Diagonal((*size, 1.0))
+        bmesh.ops.create_cube(self.bm, size=1.0, matrix=M)
+        return self
+
+    def span(self, x0, x1, y0, y1, z0, z1):
+        """Axis-aligned box from min/max corners."""
+        return self.box(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+                        (abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)))
+
+    def beam(self, p0, p1, w, h, up=(0, 0, 1)):
+        """Rectangular beam between two points (w across, h 'up')."""
+        from mathutils import Matrix, Vector
+        p0, p1 = Vector(p0), Vector(p1)
+        d = p1 - p0
+        L = d.length
+        x = d.normalized()
+        u = Vector(up)
+        if abs(x.dot(u)) > 0.99:
+            u = Vector((1, 0, 0)) if abs(x.x) < 0.9 else Vector((0, 1, 0))
+        y = u.cross(x).normalized()
+        z = x.cross(y)
+        R = Matrix((x, y, z)).transposed()
+        M = Matrix.Translation((p0 + p1) / 2) @ R.to_4x4() @ Matrix.Diagonal((L, w, h, 1))
+        bmesh.ops.create_cube(self.bm, size=1.0, matrix=M)
+        return self
+
+    def cyl(self, center, r, h, segs=16, rot=None, r2=None, smooth=True):
+        from mathutils import Matrix, Vector
+        M = Matrix.Translation(Vector(center)) @ self._rot4(rot)
+        res = bmesh.ops.create_cone(self.bm, cap_ends=True, segments=segs, radius1=r,
+                                    radius2=r if r2 is None else r2, depth=h, matrix=M)
+        if smooth:
+            for v in res["verts"]:
+                for f in v.link_faces:
+                    if len(f.verts) == 4:
+                        f.smooth = True
+        return self
+
+    def sphere(self, center, r, scale=(1, 1, 1), segs=16, rings=10):
+        from mathutils import Matrix, Vector
+        M = Matrix.Translation(Vector(center)) @ Matrix.Diagonal((*scale, 1.0))
+        res = bmesh.ops.create_uvsphere(self.bm, u_segments=segs, v_segments=rings, radius=r, matrix=M)
+        for v in res["verts"]:
+            for f in v.link_faces:
+                f.smooth = True
+        return self
+
+    def poly(self, verts, faces):
+        vs = [self.bm.verts.new(v) for v in verts]
+        for f in faces:
+            self.bm.faces.new([vs[i] for i in f])
+        return self
+
+    def empty(self):
+        return len(self.bm.verts) == 0
+
+    def obj(self, name):
+        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        return _finish(name, self.bm)
+
+
 # ---------------------------------------------------------------- render
 def setup_render(scene, width=1080, height=1920, fps=30, samples=16):
     scene.render.engine = "BLENDER_EEVEE"
