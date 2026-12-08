@@ -20,6 +20,7 @@ from toonreel.toon import (Toon, box_mesh, cylinder_mesh, key, poly_mesh,  # noq
 
 FPS = 30
 FRAMES = 300  # 10 s
+EVENTS = []  # (frame, kind, name) for the sound track
 
 PAL = {
     "grass": "#a3cd7f", "grass_dark": "#8dbb6a", "dirt": "#a37a55",
@@ -50,6 +51,7 @@ def clear():
 
 def pop(obj, f, dur=7, axis="xyz"):
     """Scale in from nothing with a little overshoot."""
+    EVENTS.append((f, "pop", obj.name))
     s0 = Vector(obj.scale)
     small = [0.001 if a in axis else s0[i] for i, a in enumerate("xyz")]
     over = [s0[i] * (1.18 if a in axis else 1) for i, a in enumerate("xyz")]
@@ -64,6 +66,8 @@ def pop(obj, f, dur=7, axis="xyz"):
 
 def drop(obj, f, height=5.0, dur=8):
     """Fall from the sky and land with a squash."""
+    EVENTS.append((f, "whoosh", obj.name))
+    EVENTS.append((f + dur, "thud", obj.name))
     z = obj.location.z
     loc = Vector(obj.location)
     s0 = Vector(obj.scale)
@@ -367,6 +371,8 @@ def make_worker(t: Toon, B: Builder):
     for fr in range(0, 262, 3):
         a = math.radians(-120 if (fr // 3) % 2 == 0 else -30)
         key(pivot, "rotation_euler", fr, (a, 0, 0))
+        if (fr // 3) % 2 == 1:
+            EVENTS.append((fr, "hammer", "Worker"))
     key(pivot, "rotation_euler", 266, (0, 0, 0))
 
     # timelapse: jump between work spots (constant), tiny jitter in between
@@ -461,6 +467,7 @@ def main():
     ap.add_argument("--scale", type=int, default=100, help="resolution %")
     ap.add_argument("--samples", type=int, default=16)
     ap.add_argument("--blend", default=None, help="also save the .blend here")
+    ap.add_argument("--events", default=None, help="write build events (json) for the sound track and exit")
     a = ap.parse_args()
 
     clear()
@@ -473,6 +480,13 @@ def main():
     make_worker(t, B)
     lights_and_sky(t)
     camera()
+    if a.events:
+        import json
+        os.makedirs(os.path.dirname(os.path.abspath(a.events)), exist_ok=True)
+        with open(a.events, "w") as fh:
+            json.dump({"fps": FPS, "frames": FRAMES,
+                       "events": [{"frame": f, "kind": k, "name": n} for f, k, n in sorted(EVENTS)]}, fh, indent=1)
+        return
     if a.blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.blend))
 

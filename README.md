@@ -81,5 +81,25 @@ Add the overlays and encode:
 
 To open the scene in the Blender app, add `--blend out/house.blend`.
 
+Build the sound track and add it to the video:
+
+```bash
+.venv/bin/python scenes/house_timelapse.py --events out/house/events.json
+```
+
+```bash
+.venv/bin/python -m toonreel.audio --events out/house/events.json --out out/house/audio.wav
+```
+
+```bash
+ffmpeg -y -i out/house/house_timelapse.mp4 -i out/house/audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest out/house/house_timelapse_audio.mp4
+```
+
+`toonreel/audio.py` synthesizes everything, so there's nothing to license:
+
+- a plucky C–G–Am–F music loop that starts muffled at night and opens up at sunrise
+- crickets at night that cross-fade into birdsong after sunrise
+- sound effects from the scene's own event list (`--events`): a pop for each new piece (pitch rises as the house grows), hammer taps, a whoosh and thud for each roof slab, and a chime when it's finished
+
 Render speed: on a CPU-only container, a full-size frame takes about 15–25 s.
 On a desktop GPU it takes well under a second.
