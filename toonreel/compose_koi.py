@@ -186,8 +186,31 @@ def compose_frame(args):
     for c in chunks:
         if c["f0"] <= i <= c["f1"]:
             draw_caption(over, c, i, k)
+    if "grade" in meta:
+        img = grade(img, meta["grade"])
     Image.alpha_composite(img, over).convert("RGB").save(outp)
     return i
+
+
+def grade(img, g):
+    """anime-ish post: contrast + saturation, soft vignette, static paper grain"""
+    import numpy as np
+    a = np.asarray(img.convert("RGB"), np.float32) / 255.0
+    H, W = a.shape[:2]
+    a = (a - 0.5) * g.get("contrast", 1.0) + 0.5
+    lum = (a @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
+    a = lum + (a - lum) * g.get("saturation", 1.0)
+    if "vig" not in CTX or CTX["vig"].shape[:2] != (H, W):
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        r = np.sqrt(((xx / W - 0.5) * 1.1) ** 2 + ((yy / H - 0.5) * 0.9) ** 2)
+        CTX["vig"] = (1 - g.get("vignette", 0.0) * np.clip((r - 0.25) / 0.45, 0, 1) ** 1.6)[..., None]
+        rs = np.random.default_rng(5)
+        gr = rs.standard_normal((H // 2 + 1, W // 2 + 1)).astype(np.float32)
+        gr = gr.repeat(2, 0).repeat(2, 1)[:H, :W]
+        CTX["grain"] = (gr * g.get("grain", 0.0))[..., None]
+    a = a * CTX["vig"] + CTX["grain"]
+    out = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").convert("RGBA")
+    return out
 
 
 def _init(meta, chunks):

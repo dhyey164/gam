@@ -136,7 +136,18 @@ def sfx_bubbles(dur=1.0):
     return out
 
 
+def sfx_rewind(dur=0.9):
+    """tape-rewind: reversed rising whoosh + a fast warble"""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    x = lowpass(noise(dur), np.linspace(600, 5200, n))
+    w = np.sin(2 * np.pi * np.cumsum(np.linspace(300, 1400, n)) / SR) * 0.25
+    shape = np.linspace(0, 1, n) ** 2 * (1 - np.exp(-(dur - t) * 30))
+    return (x * 1.4 + w) * shape
+
+
 SFX = {
+    "rewind": (sfx_rewind, 0.5),
     "nope": (sfx_nope, 0.5), "crack": (sfx_crack, 0.5), "bubbles": (sfx_bubbles, 0.35), "chime": (sfx_chime, 0.3),
     "flap": (lambda: sfx_whoosh(0.2), 0.4),
     "pop": (lambda: sfx_pop(rng.uniform(0.85, 1.25)), 0.28), "whoosh": (sfx_whoosh, 0.45), "thud": (sfx_thud, 0.6),
