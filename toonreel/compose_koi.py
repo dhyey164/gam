@@ -111,6 +111,20 @@ def draw_check(over, t, k):
     d.line(pts, fill="white", width=max(2, int(14 * k * s)), joint="curve")
 
 
+def draw_cross(over, t, k):
+    s = ease_pop(t)
+    if s <= 0.01:
+        return
+    W, H = over.size
+    d = ImageDraw.Draw(over)
+    cx, cy, r = W // 2, int(H * 0.30), int(110 * k * s)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(232, 72, 72), outline=INK, width=max(2, int(9 * k)))
+    a = r * 0.45
+    for p, q in (((cx - a, cy - a), (cx + a, cy + a)), ((cx - a, cy + a), (cx + a, cy - a))):
+        d.line([p, q], fill=INK, width=max(3, int(34 * k * s)))
+        d.line([p, q], fill="white", width=max(2, int(20 * k * s)))
+
+
 def heart(d, cx, cy, r, fill):
     pts = []
     for n in range(40):
@@ -163,10 +177,12 @@ def compose_frame(args):
         if lab["f0"] <= i <= lab["f1"]:
             ax, ay = lab["pos"][str(i)]
             draw_label(over, lab["text"], ax, ay, (i - lab["f0"]) / 7, k)
-    if i >= meta["check"]:
+    if "check" in meta and i >= meta["check"]:
         draw_check(over, (i - meta["check"]) / 8, k)
-    if i >= meta["hearts"]:
+    if "hearts" in meta and i >= meta["hearts"]:
         draw_hearts(over, i, meta["hearts"], k)
+    if "cross" in meta and meta["cross"][0] <= i <= meta["cross"][1]:
+        draw_cross(over, (i - meta["cross"][0]) / 7, k)
     for c in chunks:
         if c["f0"] <= i <= c["f1"]:
             draw_caption(over, c, i, k)

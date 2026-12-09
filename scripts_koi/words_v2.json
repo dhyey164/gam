@@ -1,0 +1,377 @@
+[
+ {
+  "word": "Koi",
+  "start": 0.0,
+  "end": 0.32
+ },
+ {
+  "word": "can",
+  "start": 0.4,
+  "end": 0.48
+ },
+ {
+  "word": "live",
+  "start": 0.56,
+  "end": 0.72
+ },
+ {
+  "word": "for",
+  "start": 0.8,
+  "end": 0.88
+ },
+ {
+  "word": "decades,",
+  "start": 1.04,
+  "end": 1.92
+ },
+ {
+  "word": "so",
+  "start": 2.0,
+  "end": 2.16
+ },
+ {
+  "word": "build",
+  "start": 2.32,
+  "end": 2.48
+ },
+ {
+  "word": "them",
+  "start": 2.56,
+  "end": 2.64
+ },
+ {
+  "word": "a",
+  "start": 2.72,
+  "end": 2.76
+ },
+ {
+  "word": "home",
+  "start": 2.8,
+  "end": 3.04
+ },
+ {
+  "word": "that",
+  "start": 3.12,
+  "end": 3.2
+ },
+ {
+  "word": "lasts.",
+  "start": 3.28,
+  "end": 4.08
+ },
+ {
+  "word": "Dig",
+  "start": 4.32,
+  "end": 4.56
+ },
+ {
+  "word": "deep,",
+  "start": 4.64,
+  "end": 5.2
+ },
+ {
+  "word": "at",
+  "start": 5.24,
+  "end": 5.28
+ },
+ {
+  "word": "least",
+  "start": 5.36,
+  "end": 5.6
+ },
+ {
+  "word": "three",
+  "start": 5.72,
+  "end": 5.84
+ },
+ {
+  "word": "feet,",
+  "start": 6.0,
+  "end": 6.56
+ },
+ {
+  "word": "so",
+  "start": 6.6,
+  "end": 6.64
+ },
+ {
+  "word": "the",
+  "start": 6.72,
+  "end": 6.8
+ },
+ {
+  "word": "bottom",
+  "start": 6.96,
+  "end": 7.12
+ },
+ {
+  "word": "stays",
+  "start": 7.2,
+  "end": 7.44
+ },
+ {
+  "word": "cool",
+  "start": 7.52,
+  "end": 7.76
+ },
+ {
+  "word": "in",
+  "start": 7.84,
+  "end": 7.92
+ },
+ {
+  "word": "summer",
+  "start": 8.0,
+  "end": 8.4
+ },
+ {
+  "word": "and",
+  "start": 8.48,
+  "end": 8.64
+ },
+ {
+  "word": "never",
+  "start": 8.72,
+  "end": 9.04
+ },
+ {
+  "word": "freezes",
+  "start": 9.12,
+  "end": 9.52
+ },
+ {
+  "word": "in",
+  "start": 9.56,
+  "end": 9.6
+ },
+ {
+  "word": "winter.",
+  "start": 9.68,
+  "end": 10.32
+ },
+ {
+  "word": "Add",
+  "start": 10.56,
+  "end": 10.72
+ },
+ {
+  "word": "lily",
+  "start": 10.8,
+  "end": 11.04
+ },
+ {
+  "word": "pads",
+  "start": 11.12,
+  "end": 11.44
+ },
+ {
+  "word": "for",
+  "start": 11.52,
+  "end": 11.6
+ },
+ {
+  "word": "shade",
+  "start": 11.68,
+  "end": 12.08
+ },
+ {
+  "word": "and",
+  "start": 12.24,
+  "end": 12.32
+ },
+ {
+  "word": "a",
+  "start": 12.36,
+  "end": 12.4
+ },
+ {
+  "word": "waterfall",
+  "start": 12.48,
+  "end": 12.96
+ },
+ {
+  "word": "for",
+  "start": 13.04,
+  "end": 13.12
+ },
+ {
+  "word": "oxygen.",
+  "start": 13.2,
+  "end": 13.76
+ },
+ {
+  "word": "Herons",
+  "start": 14.16,
+  "end": 14.56
+ },
+ {
+  "word": "love",
+  "start": 14.72,
+  "end": 14.96
+ },
+ {
+  "word": "an",
+  "start": 15.04,
+  "end": 15.12
+ },
+ {
+  "word": "easy",
+  "start": 15.2,
+  "end": 15.52
+ },
+ {
+  "word": "meal,",
+  "start": 15.6,
+  "end": 16.08
+ },
+ {
+  "word": "so",
+  "start": 16.16,
+  "end": 16.32
+ },
+ {
+  "word": "give",
+  "start": 16.48,
+  "end": 16.64
+ },
+ {
+  "word": "your",
+  "start": 16.72,
+  "end": 16.8
+ },
+ {
+  "word": "fish",
+  "start": 16.92,
+  "end": 17.04
+ },
+ {
+  "word": "a",
+  "start": 17.08,
+  "end": 17.12
+ },
+ {
+  "word": "cave",
+  "start": 17.2,
+  "end": 17.52
+ },
+ {
+  "word": "to",
+  "start": 17.6,
+  "end": 17.68
+ },
+ {
+  "word": "hide",
+  "start": 17.76,
+  "end": 17.92
+ },
+ {
+  "word": "in.",
+  "start": 18.0,
+  "end": 18.4
+ },
+ {
+  "word": "When",
+  "start": 18.64,
+  "end": 18.72
+ },
+ {
+  "word": "the",
+  "start": 18.76,
+  "end": 18.8
+ },
+ {
+  "word": "water",
+  "start": 18.88,
+  "end": 19.12
+ },
+ {
+  "word": "turns",
+  "start": 19.2,
+  "end": 19.44
+ },
+ {
+  "word": "cold,",
+  "start": 19.52,
+  "end": 20.24
+ },
+ {
+  "word": "koi",
+  "start": 20.28,
+  "end": 20.56
+ },
+ {
+  "word": "slow",
+  "start": 20.72,
+  "end": 20.96
+ },
+ {
+  "word": "down.",
+  "start": 21.04,
+  "end": 21.68
+ },
+ {
+  "word": "Stop",
+  "start": 21.84,
+  "end": 22.0
+ },
+ {
+  "word": "feeding",
+  "start": 22.08,
+  "end": 22.4
+ },
+ {
+  "word": "until",
+  "start": 22.56,
+  "end": 22.72
+ },
+ {
+  "word": "spring.",
+  "start": 22.8,
+  "end": 23.6
+ },
+ {
+  "word": "Get",
+  "start": 23.68,
+  "end": 23.76
+ },
+ {
+  "word": "it",
+  "start": 23.84,
+  "end": 23.88
+ },
+ {
+  "word": "right,",
+  "start": 23.92,
+  "end": 24.48
+ },
+ {
+  "word": "and",
+  "start": 24.56,
+  "end": 24.64
+ },
+ {
+  "word": "your",
+  "start": 24.72,
+  "end": 24.8
+ },
+ {
+  "word": "koi",
+  "start": 24.88,
+  "end": 25.2
+ },
+ {
+  "word": "might",
+  "start": 25.28,
+  "end": 25.52
+ },
+ {
+  "word": "outlive",
+  "start": 25.6,
+  "end": 26.0
+ },
+ {
+  "word": "you.",
+  "start": 26.08,
+  "end": 26.48
+ }
+]

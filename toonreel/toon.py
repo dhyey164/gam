@@ -17,7 +17,16 @@ import colorsys
 import bmesh
 import bpy
 
-_prefs = bpy.context.preferences
+class _LivePrefs:
+    """Always the current preferences: read_factory_settings() replaces them, so a
+    reference captured at import time would silently stop working."""
+
+    @property
+    def edit(self):
+        return bpy.context.preferences.edit
+
+
+_prefs = _LivePrefs()
 
 
 # ---------------------------------------------------------------- colours
@@ -48,6 +57,38 @@ def key(target, path, frame, value=None, interp="BEZIER"):
     if value is not None:
         setattr(target, path, value)
     target.keyframe_insert(path, frame=frame)
+    set_interp(target, path, frame, interp)
+
+
+def action_fcurves(action):
+    """All fcurves of an action (Blender 5 layered actions or legacy)."""
+    try:
+        fcs = action.fcurves
+        if fcs is not None:
+            return list(fcs)
+    except AttributeError:
+        pass
+    out = []
+    for layer in getattr(action, "layers", []):
+        for strip in layer.strips:
+            for cb in strip.channelbags:
+                out += list(cb.fcurves)
+    return out
+
+
+def set_interp(target, path, frame, interp):
+    """Force the interpolation of the key just inserted (the preference is ignored headless)."""
+    idd = target.id_data
+    ad = idd.animation_data
+    if not ad or not ad.action:
+        return
+    full = target.path_from_id(path) if target is not idd else path
+    for fc in action_fcurves(ad.action):
+        if fc.data_path == full:
+            for kp in reversed(fc.keyframe_points):
+                if abs(kp.co.x - frame) < 0.01:
+                    kp.interpolation = interp
+                    break
 
 
 # ---------------------------------------------------------------- materials

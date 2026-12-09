@@ -186,3 +186,39 @@ Add captions, chips, labels and badges, then encode with the audio:
 ```bash
 .venv/bin/python -m toonreel.compose_koi --frames out/koi/frames --meta out/koi/meta.json --words out/koi/voice/words.json --audio out/koi/mix.wav --out out/koi/koi_pilot.mp4
 ```
+
+## Koi pilot v2 (29 s): a pond koi can live in for decades
+
+This version has a new script (`scripts_koi/pilot_v2.txt`) and an ElevenLabs narration in the same "Ryan" voice. The word timings are in `scripts_koi/words_v2.json`; copy them to `out/koi2/voice/words.json` next to `voice.mp3`.
+
+Shots:
+
+1. An underwater koi grows over the years.
+2. Stakes and string mark out the pond.
+3. A pond cross-section: dig, the 3 ft ruler, warm and cool layers in summer, ice on top in winter.
+4. Lily pads, then a waterfall with oxygen bubbles.
+5. A heron strikes and the koi hide in a stone cave.
+6. A snowy yard with slow koi, then no feeding with a red ✗.
+7. Spring, then "50 years later" with a koi leaping out of the water.
+
+Write the metadata, render the frames, and mix the audio:
+
+```bash
+.venv/bin/python scenes/koi_v2.py --meta out/koi2/meta.json
+```
+
+```bash
+.venv/bin/python scenes/koi_v2.py --samples 4 --out out/koi2/frames
+```
+
+```bash
+.venv/bin/python -m toonreel.koi_audio --meta out/koi2/meta.json --voice out/koi2/voice/voice.mp3 --out out/koi2/mix.wav
+```
+
+Add the overlays and encode with the audio:
+
+```bash
+.venv/bin/python -m toonreel.compose_koi --frames out/koi2/frames --meta out/koi2/meta.json --words out/koi2/voice/words.json --audio out/koi2/mix.wav --out out/koi2/koi_v2.mp4
+```
+
+Note: `toonreel.toon.key()` now sets each keyframe's interpolation directly. Headless `bpy` ignores the preference for it, so without this every key was Bezier: CONSTANT on/off switches faded in and out instead of cutting.

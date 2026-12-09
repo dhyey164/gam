@@ -108,7 +108,37 @@ def sfx_trickle(dur=1.6):
     return x
 
 
+def sfx_nope():
+    out = np.zeros(int(0.45 * SR))
+    for k, f in enumerate((330, 247)):
+        t = t_axis(0.16)
+        w = np.sign(np.sin(2 * np.pi * f * t)) * env(len(t), 0.004, 0.09) * 0.35
+        i = int(k * 0.18 * SR)
+        out[i:i + len(w)] += lowpass(w, 2500)
+    return out
+
+
+def sfx_crack():
+    n = int(0.35 * SR)
+    x = rng.standard_normal(n) * (rng.random(n) < 0.03)
+    out = lowpass(x, 5000) * env(n, 0.001, 0.12) * 3
+    th = sfx_thud()[:n]
+    out[: len(th)] += th * 0.3
+    return out
+
+
+def sfx_bubbles(dur=1.0):
+    out = np.zeros(int(dur * SR))
+    for _ in range(10):
+        b = sfx_plip() * rng.uniform(0.2, 0.45)
+        i = int(rng.uniform(0, dur - 0.13) * SR)
+        out[i:i + len(b)] += b
+    return out
+
+
 SFX = {
+    "nope": (sfx_nope, 0.5), "crack": (sfx_crack, 0.5), "bubbles": (sfx_bubbles, 0.35), "chime": (sfx_chime, 0.3),
+    "flap": (lambda: sfx_whoosh(0.2), 0.4),
     "pop": (lambda: sfx_pop(rng.uniform(0.85, 1.25)), 0.28), "whoosh": (sfx_whoosh, 0.45), "thud": (sfx_thud, 0.6),
     "clang": (sfx_clang, 0.5), "splash": (sfx_splash, 0.35), "plip": (sfx_plip, 0.3), "dig": (sfx_dig, 0.55),
     "fill": (sfx_fill, 0.4), "squish": (sfx_squish, 0.3), "fizz": (sfx_fizz, 0.25), "hum": (sfx_hum, 0.45),
@@ -175,7 +205,8 @@ def main():
         last[kind] = f
         fn, g = SFX[kind]
         place(fx, fn(), (f - 1) / fps, g, pan=float(rng.uniform(-0.3, 0.3)))
-    place(fx, sfx_chime(), (meta["check"] - 1) / fps, 0.35)
+    if "check" in meta:
+        place(fx, sfx_chime(), (meta["check"] - 1) / fps, 0.35)
 
     voice_gain = 0.9 / max(1e-6, np.abs(voice).max())
     mix = voice * voice_gain + mus + fx * 0.8
