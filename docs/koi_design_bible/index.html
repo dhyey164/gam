@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koi Diorama Design Bible</title>
+<meta name="claude:search" content="Design bible for a 29-second vertical explainer about building a koi pond, rendered as one continuous camera move over a cut-away backyard diorama in an anime cel style. Covers story beats, camera path, shading recipe, palette swatches, textures, characters and swim motion, props, seasons, on-screen captions, sound and the render pipeline. Also called a style guide, look book or production bible.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday production document: a studio's look book, clear and exact
+   IDEA an animation model sheet / series bible pinned up in the edit suite
+   PICTURE a filmstrip of the real frames, then a plotted camera path over the set
+   COLOUR pond-blue band, white paper, ink #141626, caption yellow #ffd23f as accent
+   TYPE Inter Tight black (the captions use Inter Display Black) + Inter
+   LAYOUT title over a full-width filmstrip; sections in two columns, stacking under 720px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10131b);--ink:light-dark(#141626,#eef1f6);--mut:light-dark(#4d5466,#a9b1c2);--rule:light-dark(#dfe3ea,#2a2f3c);--panel:light-dark(#f4f7fa,#171b26);--pond:#17557a;--pond2:#4fa8d0;--yel:#ffd23f;--grass:#8cc665}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:900;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,34px);font-weight:800;margin-bottom:14px;text-wrap:balance}
+h3{font-size:19px;font-weight:800;margin:18px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+img{max-width:100%;display:block}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--pond);color:#fff}
+.top p{color:#d9ecf7;font-size:17px}
+.lede{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:end;margin-bottom:24px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px}
+.facts div{border-top:2px solid #ffffff55;padding-top:6px}
+.facts b{display:block;font:800 22px "Inter Tight",sans-serif;white-space:nowrap}
+.facts span{font-size:13px;color:#cfe4f1}
+.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+.strip figure{flex:none;width:min(46vw,200px);margin:0;scroll-snap-align:start}
+.strip img{border-radius:10px;border:3px solid #141626;aspect-ratio:9/16;object-fit:cover;width:100%}
+.strip figcaption{font-size:13px;color:#d9ecf7;margin-top:6px;line-height:1.35}
+.strip figcaption b{color:var(--yel)}
+.ctl{display:flex;gap:8px;margin-top:8px}
+.ctl button{min-height:44px;min-width:44px;border-radius:10px;border:2px solid #fff;background:transparent;color:#fff;font:700 18px Inter;cursor:pointer}
+.ctl button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+nav.scroll{display:flex;gap:6px 18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg);white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:6px 0}
+nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{border-bottom:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+.rules{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.rules li{padding:12px 14px;background:var(--panel);border-radius:10px}
+.rules b{font-family:"Inter Tight";font-weight:800}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:700;font-size:14px;color:var(--mut)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.time{display:flex;height:46px;border-radius:8px;overflow:hidden;border:2px solid var(--ink);margin:8px 0 6px}
+.time div{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#141626;border-right:1px solid #14162655;overflow:hidden;white-space:nowrap}
+.tick{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.fig{position:relative;min-height:380px;background:var(--panel);border-radius:12px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:10px;margin-bottom:18px}
+.sw div{border-radius:10px;overflow:hidden;border:1px solid var(--rule);background:var(--bg)}
+.sw i{display:block;height:54px}
+.sw span{display:block;padding:6px 8px;font-size:13px;line-height:1.3}
+.sw code{font-size:12px;color:var(--mut)}
+.shot{border-radius:12px;border:3px solid #141626;width:100%}
+.note{font-size:14px;color:var(--mut)}
+.ui{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:#5fa8cf;padding:18px;border-radius:12px;margin:10px 0 14px}
+.cap{font:900 30px "Inter Tight",sans-serif;color:#fff;-webkit-text-stroke:7px #1c1b22;paint-order:stroke fill;letter-spacing:-.01em}
+.cap em{font-style:normal;color:var(--yel)}
+.chip{display:inline-flex;align-items:center;gap:8px;font:800 18px "Inter Tight";color:#fff;-webkit-text-stroke:5px #1c1b22;paint-order:stroke fill}
+.chip::before{content:"";width:28px;height:18px;background:var(--yel);clip-path:polygon(0 0,50% 50%,50% 0,100% 50%,50% 100%,50% 50%,0 100%);-webkit-text-stroke:0}
+.pill{font:900 15px "Inter Tight";background:#fff;color:#1c1b22;border:3px solid #1c1b22;border-radius:9px;padding:4px 10px;position:relative}
+.pill::after{content:"";position:absolute;left:50%;bottom:-11px;margin-left:-8px;border:8px solid transparent;border-top-color:#1c1b22}
+.x{width:44px;height:44px;border-radius:50%;background:#e8453c;border:3px solid #1c1b22;color:#fff;font:900 24px/38px Inter;text-align:center}
+pre{background:var(--panel);padding:14px;border-radius:10px;font-size:13.5px;line-height:1.5;overflow-x:auto}
+code{overflow-wrap:anywhere}
+.copy{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);font:600 15px Inter;cursor:pointer}
+@media(max-width:720px){.lede,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:700;color:var(--mut);flex:none}.cap{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.strip{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <div class="lede">
+      <div>
+        <h1>Koi diorama design bible</h1>
+        <p style="margin-top:12px">One unbroken camera move over a backyard cut open like a cake. The front face shows the pond in section, the top shows the yard and the neighbourhood behind it. Everything is hard-edged anime cel shading with real surface texture.</p>
+      </div>
+      <div class="facts">
+        <div><b>29 s</b><span>870 frames at 30 fps</span></div>
+        <div><b>1080×1920</b><span>9:16 vertical</span></div>
+        <div><b>0 cuts</b><span>one spline camera</span></div>
+        <div><b>9 beats</b><span>driven by the voice timing</span></div>
+      </div>
+    </div>
+    <div class="strip" id="strip"></div>
+    <div class="ctl"><button id="prev" aria-label="Previous frames">‹</button><button id="next" aria-label="Next frames">›</button></div>
+  </div>
+</header>
+<nav class="scroll" aria-label="Sections">
+  <a href="#rules">Rules</a><a href="#story">Story</a><a href="#camera">Camera</a><a href="#look">Look</a><a href="#palette">Palette</a><a href="#texture">Textures</a><a href="#cast">Cast &amp; motion</a><a href="#set">Set &amp; props</a><a href="#seasons">Seasons</a><a href="#graphics">On-screen graphics</a><a href="#sound">Sound</a><a href="#pipeline">Pipeline</a>
+</nav>
+
+<section class="band" id="rules"><div class="wrap two">
+  <div>
+    <h2>Six rules that make the style</h2>
+    <p>If a new episode follows these, it will look and feel like this one. Everything below is detail.</p>
+    <p class="note">Built in Blender 5 (EEVEE, scripted with bpy), composited in Python, voice from ElevenLabs. Source: <code>scenes/koi_v3.py</code>, <code>toonreel/anime.py</code>, <code>toonreel/swim.py</code>, <code>toonreel/props.py</code>.</p>
+  </div>
+  <ol class="rules">
+    <li><b>Never cut.</b> One camera, one take. Time jumps happen in the set (a rewind, a season change, a chip saying “50 years later”), never in the edit.</li>
+    <li><b>One set, cut open.</b> The world is sliced along a single plane facing the camera. The cut face carries the explanation (depth, layers, temperature); the top carries the story.</li>
+    <li><b>Two tones plus a glint.</b> Every surface is a flat lit tone, a cooler darker shadow tone and a thin highlight band. No smooth gradients on objects.</li>
+    <li><b>Ink everything that matters.</b> Dark navy outlines on all characters and props; none on snow, water, glints or UI-like effects.</li>
+    <li><b>Texture lives inside the tone.</b> Grass strokes, soil speckle, stone cracks and wood grain modulate the flat colour by ±10–26%, never more.</li>
+    <li><b>Show, then label.</b> Each spoken idea gets an on-set action first and a white pill label second, both timed to the word.</li>
+  </ol>
+</div></section>
+
+<section class="band" id="story"><div class="wrap">
+  <h2>Story: nine beats on one timeline</h2>
+  <p>Beat boundaries are the narration's word timestamps (voice starts 0.4 s in). Colour shows the season the set is in.</p>
+  <div class="time" id="time" role="img" aria-label="Timeline of nine beats across 870 frames"></div>
+  <div class="tick"><span>0 s</span><span>10 s</span><span>20 s</span><span>29 s</span></div>
+  <div class="scroll" style="margin-top:18px">
+  <table class="stack" id="beats"><thead><tr><th class="n">Frames</th><th>Narration</th><th>What happens on set</th><th>Camera</th></tr></thead><tbody></tbody></table>
+  </div>
+</div></section>
+
+<section class="band" id="camera"><div class="wrap two">
+  <div>
+    <h2>Camera: a single spline that breathes</h2>
+    <p>18 waypoints (position, look-at, lens) are joined by a non-uniform Catmull-Rom curve, so speed eases into and out of every beat with no stops. A slow handheld float rides on top: about 2.5 cm in x, 2 cm in z, period 19–31 frames.</p>
+    <h3>Grammar</h3>
+    <ul>
+      <li>Close and low (through the glass of the cut face) for the intimate beats: the growing koi, the cave.</li>
+      <li>Pull wide and high when the yard changes (rewind, lilies, winter), so the whole change reads at once.</li>
+      <li>Lens stays between 28 and 30 mm. The drama comes from the move, not from zooming.</li>
+      <li>The camera always stays in front of the cut (y &lt; 0) and never passes through the set.</li>
+      <li>Wide shots aim about 0.5 m above the waterline so the neighbourhood fills the top and the rock doesn't take over the bottom.</li>
+    </ul>
+  </div>
+  <div>
+    <div class="fig" id="camfig" role="img" aria-label="Top-down plan of the camera path in front of the pond"><svg id="camsvg"></svg></div>
+    <p class="note" style="margin-top:8px">Plan view. Dots are waypoints labelled by frame; thin lines point to where the camera looks. The pond is the half ellipse on the cut line.</p>
+  </div>
+</div></section>
+
+<section class="band" id="look"><div class="wrap two">
+  <div>
+    <h2>Look: the anime cel recipe</h2>
+    <p>Every material is Diffuse → Shader to RGB → a constant ramp, then layered effects, then emission. Lighting is one sun from front-left (48° down, −38° yaw).</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Layer</th><th>Setting</th></tr></thead>
+      <tbody>
+        <tr><td>Shadow tone</td><td>colour × 0.56, then × (0.86, 0.90, 1.12) toward blue-violet, saturation ×1.08</td></tr>
+        <tr><td>Lit tone</td><td>the base colour, from ramp position 0.5</td></tr>
+        <tr><td>Highlight band</td><td>from ramp 0.93: value ×1.16, saturation ×0.9</td></tr>
+        <tr><td>Rim light</td><td>Layer Weight facing &gt; 0.74 on lit side only, +0.20</td></tr>
+        <tr><td>Screentone</td><td>screen-space dot grid (90×160), dots &lt; 0.3, shadows only, −8%</td></tr>
+        <tr><td>Outline</td><td>inverted hull, #141626, base thickness ×1.3</td></tr>
+        <tr><td>Season tint</td><td>whole-world multiply: white in summer, #dbe4f6 in winter</td></tr>
+        <tr><td>Post grade</td><td>contrast 1.08, saturation 1.12, vignette 0.20, paper grain 0.015</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <div>
+    <img class="shot" src="img/detail_pond.jpg" alt="Close detail of the pond: faceted rim stones, waterfall rocks, lily pads and koi under rippling water" loading="lazy">
+    <p class="note" style="margin-top:8px">Two-tone stones with blue-violet shadows, ink outlines, highlight bands on the rock tops, and caustic lines in the water.</p>
+    <h3>Water</h3>
+    <p>Transparent (alpha 0.36, up to 0.46 when showing layers). Darkens with depth (×0.62 at the floor to ×1.08 at the surface). Caustics are animated 4D Voronoi edge lines (scale 5.5, width 0.022, +0.09), drifting at 0.9 units per second. Small white glint strokes float on the surface.</p>
+    <h3>Sky</h3>
+    <p>Screen-space vertical gradient. Summer goes from #3a78d0 at the top to #c4ecff at the horizon; winter from #7f98b8 to #e6edf4. Big outlined cumulus clouds sit far behind the hills and drift slowly.</p>
+  </div>
+</div></section>
+
+<section class="band" id="palette"><div class="wrap">
+  <h2>Palette</h2>
+  <p>Saturated, sunny, slightly cool in shadow. Water is the only blue on the ground; yellow belongs to the UI and the sun.</p>
+  <div id="pal"></div>
+</div></section>
+
+<section class="band" id="texture"><div class="wrap two">
+  <div>
+    <h2>Textures by material</h2>
+    <p>Procedural, in object space, so they stay put when the camera moves. Each one scales the flat colour by 1 ± amplitude.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Kind</th><th>Pattern</th><th class="n">Amp.</th><th>Used on</th></tr></thead>
+      <tbody id="tex"></tbody>
+    </table></div>
+  </div>
+  <div>
+    <img class="shot" src="img/detail_ground.jpg" alt="The cut face: grass lip, topsoil, subsoil, clay, gravel and deep rock with irregular stones" loading="lazy">
+    <p class="note" style="margin-top:8px">Cut face, top to bottom: turf, topsoil, subsoil, clay, gravel, then rock that fades darker with depth.</p>
+  </div>
+</div></section>
+
+<section class="band" id="cast"><div class="wrap two">
+  <div>
+    <h2>Cast and motion</h2>
+    <h3>Koi</h3>
+    <p>Five fish, 0.42–0.58 m (the hero grows from 0.36 to 0.81 m). Patterns: kohaku twice, ogon, showa, sanke. Body #f7f4ee with #e2492f patches; ogon #f2a33a. Scale texture is a fine Voronoi edge (scale 26).</p>
+    <h3>How they swim</h3>
+    <ul>
+      <li>Meandering loops, never perfect ellipses: radius wobbles with 2θ and 3θ terms plus slow drift, clamped inside the half pond.</li>
+      <li>Burst and glide: speed swells up to 1.4× on a 45–75 frame cycle. Tail beat frequency follows speed.</li>
+      <li>The whole body bends as one curve (Simple Deform with a shared origin 0.2 body lengths ahead of the centre), and the tail rides the end of that curve.</li>
+      <li>They lean into turns (roll from yaw rate, up to 0.4 rad) and tilt up or down with the climb.</li>
+      <li>Behaviour follows the story: 2.3× speed when the heron lands, a dart into the cave, slow and deep in winter (eased over 20 frames), a high leap at the end.</li>
+    </ul>
+    <h3>Heron</h3>
+    <p>Grey-blue body #a9bccd, dark wings #7f93a8, white neck #e8eef4, yellow legs #e8c25a, orange beak #f2b33d. It glides in on a 0.6 m arc, strikes once (neck to 1.25 rad), then leaves on flapping wings.</p>
+  </div>
+  <div>
+    <img class="shot" src="img/swim.jpg" alt="Eight frames of koi swimming past lily pads, bodies curving as they turn" loading="lazy">
+    <p class="note" style="margin-top:8px">Every other frame, 392–406: bodies curve with the turn and the tail sweeps.</p>
+    <img class="shot" src="img/f0470.jpg" alt="The heron standing on the lawn beside the pond" style="max-width:260px;margin-top:16px" loading="lazy">
+  </div>
+</div></section>
+
+<section class="band" id="set"><div class="wrap two">
+  <div>
+    <h2>Set and props</h2>
+    <h3>The plot</h3>
+    <p>Our yard is 10 × 7.2 m, cut along y = 0. The pond is a half ellipse (2.6 × 1.8 m, 1 m deep) bitten out of the cut, so the front face is a window into the water. A wooden fence closes the back at 6.6 m and the sides at ±5 m.</p>
+    <h3>Ground layers on the cut face</h3>
+    <p>Turf ±0.06 m, topsoil to −0.3, subsoil to −1.0, clay to −1.6, gravel to −2.6, rock to −9. The neighbouring land uses the same layers, so the cut runs across the whole street.</p>
+    <h3>Rocks</h3>
+    <p>Never the same rock twice: a jittered icosphere with its own random inner rotation (so facets differ), random proportions (width 1.0–1.55, depth 0.75–1.1, height 0.42–0.75) and yaw. Rim stones vary about 2.5× in size; rocks on the cut face are flattened to 0.28 deep and turned in the plane.</p>
+    <h3>Neighbourhood</h3>
+    <p>Gable-roof houses in four rows (backs to our fence, then a street with sidewalks, dashed line and power poles, then rows facing back). Walls in six pastels, roofs in six deep tones, light-blue windows. There are around 40 round trees, a shed, raised beds, front hedges, rolling hills at 75–110 m and pale mountains at 200 m.</p>
+  </div>
+  <div>
+    <img class="shot" src="img/f0860.jpg" alt="Final wide frame: the cut-away pond in front, the yard, houses, street poles, hills and clouds behind" loading="lazy">
+  </div>
+</div></section>
+
+<section class="band" id="seasons"><div class="wrap two">
+  <div>
+    <h2>Seasons switch on a frame</h2>
+    <p>Winter is a hard switch at the beat, with no cross-fade: sky and world tint change, then snow caps appear on the ground, fences, shrubs, trees and roofs. Snowfall starts, flowers and vegetables disappear, the waterfall stops and ice pops on the pond 12 frames later.</p>
+    <p>The water layers tell the science. In summer the top 0.28 m turns warm amber #f2b766 and the deep water deep blue #2f78bd (WARM / COOL labels). In winter the top turns icy #a9d6ea under the ice, and the deep water stays liquid (ICE / STILL LIQUID labels).</p>
+    <p>Spring returns everything with staggered pops and a chime.</p>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+    <img class="shot" src="img/f0240.jpg" alt="Summer section: warm top layer and cool deep layer with koi" loading="lazy">
+    <img class="shot" src="img/f0300.jpg" alt="Winter section: snow on the yard, ice on the pond, koi deep below" loading="lazy">
+  </div>
+</div></section>
+
+<section class="band" id="graphics"><div class="wrap two">
+  <div>
+    <h2>On-screen graphics</h2>
+    <div class="ui" aria-label="Examples of the on-screen graphics">
+      <span class="cap">Koi can <em>live</em></span>
+      <span class="chip">Year 15</span>
+      <span class="pill">OXYGEN</span>
+      <span class="x" aria-label="No">✕</span>
+    </div>
+    <ul>
+      <li><b>Captions:</b> up to 3 words, Inter Display Black, 96 px at 1080 wide, white with a thick ink stroke (#1c1b22). The word being spoken turns yellow #ffd23f. They sit at 74% of the height and pop in over 6 frames.</li>
+      <li><b>Time chips:</b> top left, a double play-arrow plus text (“Year 1”, “Day 1”, “Winter”, “November”, “April”, “50 years later”).</li>
+      <li><b>Labels:</b> white pill, ink border, 44 px black type, with a pointer to a point tracked in 3D, so the label rides with the camera.</li>
+      <li><b>Verdict badge:</b> a red circle with a cross for “stop feeding”.</li>
+    </ul>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px">
+    <img class="shot" src="img/f0410.jpg" alt="Frame with the caption oxygen. over the waterfall" loading="lazy">
+    <img class="shot" src="img/f0548.jpg" alt="Frame through the glass with the CAVE label" loading="lazy">
+  </div>
+</div></section>
+
+<section class="band" id="sound"><div class="wrap two">
+  <div>
+    <h2>Sound</h2>
+    <p><b>Voice:</b> ElevenLabs v4, voice “Ryan”: warm, quick, conversational. Its word timestamps drive every beat and caption.</p>
+    <p><b>Music:</b> a light pluck bed at 104 bpm on C – Am – F – G with soft bass, kick and hat. It ducks under the voice (bed level 0.26).</p>
+    <p><b>Effects:</b> one effect for each thing that happens on set, never a constant bed.</p>
+  </div>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Event</th><th>Sound</th></tr></thead>
+    <tbody id="sfx"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="pipeline"><div class="wrap">
+  <h2>Pipeline</h2>
+  <p>Four commands from script to MP4. A full-resolution render takes about 3.5–4 hours on this CPU (about 15 s a frame); the 50% preview takes about 2 hours.</p>
+  <button class="copy" id="copy">Copy commands</button>
+  <pre id="cmds">.venv/bin/python scenes/koi_v3.py --meta out/koi3/meta.json
+.venv/bin/python -m toonreel.koi_audio --meta out/koi3/meta.json --voice out/koi2/voice/voice.mp3 --out out/koi3/mix.wav
+.venv/bin/python scenes/koi_v3.py --samples 4 --out out/koi3/frames          # add --scale 50 for a preview
+.venv/bin/python -m toonreel.compose_koi --frames out/koi3/frames --meta out/koi3/meta.json \
+    --words out/koi2/voice/words.json --audio out/koi3/mix.wav --out out/koi3/koi_v3.mp4</pre>
+  <p class="note">Test stills: <code>--stills 30,240,548 --scale 50 --out out/koi3/test</code>. EEVEE, 4 samples, Standard view transform. The stills above are 50% test renders with the final grade applied.</p>
+</div></section>
+
+<script>
+{
+const frames=[[30,"Koi can live","Year 1, close through the glass"],[90,"so build them","rewind to an empty lawn"],[240,"stays cool in","warm and cool layers"],[300,"freezes in winter","ice on top, liquid below"],[410,"oxygen","waterfall and bubbles"],[470,"easy meal","the heron lands"],[548,"to hide in","koi dart into the cave"],[700,"spring","lilies and flowers return"],[790,"outlive you","50 years on, the leap"],[860,"","pull back over the street"]];
+const strip=document.getElementById("strip");
+strip.innerHTML=frames.map(([f,w,t])=>`<figure><img src="img/f${String(f).padStart(4,"0")}.jpg" alt="Frame ${f}: ${t}" loading="lazy"><figcaption>${f} · ${w?`<b>“${w}”</b> · `:""}${t}</figcaption></figure>`).join("");
+const step=d=>strip.scrollBy({left:d*strip.clientWidth*0.8,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+document.getElementById("prev").onclick=()=>step(-1);
+document.getElementById("next").onclick=()=>step(1);
+strip.tabIndex=0;
+strip.addEventListener("keydown",e=>{if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1)});
+
+const S="#8cc665",W="#b9cde3";
+const beats=[[1,71,"Koi can live for decades,","Hero koi grows; Year 1 → 15 → 30 chips; bubbles","Close, low, through the cut-face glass",S],
+[72,141,"so build them a home that lasts.","Rewind: koi vanishes, water drains, soil pops back; Day 1; stakes and string","Fast pull back and up to the whole yard",S],
+[142,273,"Dig deep, at least three feet, so the bottom stays cool in summer","Soil dug out in 4 pieces, liner, 3 FT ruler, water fills, 5 koi drop in, WARM / COOL layers, sun","Swings down to face the section",S],
+[274,328,"and never freezes in winter.","Snow, ice pops on top, ICE / STILL LIQUID","Holds on the section, drifts left",W],
+[329,436,"Add lily pads for shade and a waterfall for oxygen.","Lily pads and lotus pop on; waterfall rocks stack; spill and foam; OXYGEN bubbles","Rises to look down on the pond, then into the waterfall",S],
+[437,570,"Herons love an easy meal, so give your fish a cave to hide in.","Heron glides in, strikes; koi scatter; cave pops; koi dart inside; heron leaves","Crabs right to the heron, then drops through the glass to the cave",S],
+[571,695,"When the water turns cold, koi slow down. Stop feeding until spring.","Snow and ice; koi come out slow and deep; pellets fall, red ✕","Wide winter yard, then closer on the pellets",W],
+[696,757,"Get it right,","Spring: lilies and flowers pop back, chime","Glides in over the pond",S],
+[758,870,"and your koi might outlive you.","50 years later: trees grow, the hero koi leaps across the pond","Swings right, comes down for the leap, then pulls back over the street",S]];
+document.getElementById("time").innerHTML=beats.map(b=>`<div style="flex:${b[1]-b[0]+1};background:${b[5]}" title="${b[2]}">${b[0]}</div>`).join("");
+document.querySelector("#beats tbody").innerHTML=beats.map(b=>`<tr><td class="n" data-l="Frames">${b[0]}–${b[1]}</td><td data-l="Narration">${b[2]}</td><td data-l="On set">${b[5]===W?"Winter. ":""}${b[3]}</td><td data-l="Camera">${b[4]}</td></tr>`).join("");
+
+const wp=[[1,.4,-.85,0,.7],[60,-.25,-1.2,0,.75],[100,-1.6,-7.6,0,1.6],[141,-.9,-8.3,0,1.5],[190,1.3,-6.8,0,.7],[240,.6,-4.7,0,.6],[300,-.8,-5,0,.5],[345,-2.3,-5.2,0,1],[405,-.9,-3.2,.1,1.6],[460,1.5,-3.7,2.5,1],[500,2.3,-3.3,2.3,.9],[548,-.5,-1.9,-1.1,1.1],[600,-2.7,-6.2,0,1.3],[650,-1.2,-5.7,0,1],[700,.9,-3.7,.1,.8],[760,3.3,-7.2,0,1.5],[800,1.2,-5.3,0,.6],[870,0,-9.8,0,1.6]];
+const s=document.getElementById("camsvg");
+const draw=()=>{const Wd=s.clientWidth,H=s.clientHeight,m=26;
+ const x0=-4,x1=4,y0=-10.5,y1=2.4,sc=Math.min((Wd-2*m)/(x1-x0),(H-2*m)/(y1-y0));
+ const ox=(Wd-sc*(x1-x0))/2,oy=(H-sc*(y1-y0))/2;
+ const X=x=>ox+(x-x0)*sc,Y=y=>oy+(y1-y)*sc;
+ let o=`<line x1="${X(x0)}" y1="${Y(0)}" x2="${X(x1)}" y2="${Y(0)}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="4 4"/>`;
+ o+=`<path d="M${X(-2.6)} ${Y(0)} A ${2.6*sc} ${1.8*sc} 0 0 1 ${X(2.6)} ${Y(0)} Z" fill="#4fa8d0" fill-opacity=".55" stroke="#17557a"/>`;
+ o+=`<text x="${X(2.7)}" y="${Y(0)-6}">cut line, y = 0</text>`;
+ let d="";for(let i=0;i<wp.length-1;i++){const a=wp[i],b=wp[i+1],pa=wp[Math.max(0,i-1)],pb=wp[Math.min(wp.length-1,i+2)];
+  for(let k=0;k<=12;k++){const u=k/12,h=[2*u**3-3*u**2+1,u**3-2*u**2+u,-2*u**3+3*u**2,u**3-u**2];
+   const T=(p,q,r,t,j)=>((r[j]-p[j])/(r[0]-p[0]||1))*(t[0]-q[0]);
+   const xx=h[0]*a[1]+h[1]*(i?T(pa,a,b,b,1):0)+h[2]*b[1]+h[3]*(i+2<wp.length?T(a,b,pb,b,1):0);
+   const yy=h[0]*a[2]+h[1]*(i?T(pa,a,b,b,2):0)+h[2]*b[2]+h[3]*(i+2<wp.length?T(a,b,pb,b,2):0);
+   d+=(d?"L":"M")+X(xx).toFixed(1)+" "+Y(yy).toFixed(1)}}
+ o+=`<path d="${d}" fill="none" stroke="#17557a" stroke-width="3" stroke-linejoin="round"/>`;
+ const small=Wd<520;
+ wp.forEach((p,i)=>{o+=`<line x1="${X(p[1])}" y1="${Y(p[2])}" x2="${X(p[3])}" y2="${Y(p[4])}" stroke="#e8a21c" stroke-opacity=".7"/>`;
+  o+=`<circle cx="${X(p[1])}" cy="${Y(p[2])}" r="5" fill="#ffd23f" stroke="#141626" stroke-width="2"/>`;
+  if(!small||i%2==0)o+=`<text x="${X(p[1])+(i%2?-8:8)}" y="${Y(p[2])+4}" text-anchor="${i%2?"end":"start"}">${p[0]}</text>`});
+ s.innerHTML=o};
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+const pal=[["World",[["Grass","#8cc665"],["Grass tufts","#79b457"],["Leaves","#5aa64a"],["Leaves light","#6fbf55"],["Trunk","#8a5a3a"],["Fence","#d9b38c"],["Snow","#f4f8fb"],["Flowers","#f28db2"]]],
+["Ground layers",[["Topsoil","#6b4a2b"],["Subsoil","#8b5e3c"],["Clay","#a9734a"],["Gravel","#a8906c"],["Rock","#77736f"],["Face stones","#a19684"],["Liner","#3f5966"]]],
+["Water states",[["Pond","#4fa8d0"],["Warm top","#f2b766"],["Cool deep","#2f78bd"],["Winter top","#a9d6ea"],["Ice","#e3f5fb"],["Spill","#d7f3fb"],["Lily pad","#4c9a3d"],["Lotus","#f7a8c8"]]],
+["Cast",[["Koi body","#f7f4ee"],["Koi patch","#e2492f"],["Ogon","#f2a33a"],["Heron body","#a9bccd"],["Heron wing","#7f93a8"],["Heron legs","#e8c25a"],["Beak","#f2b33d"]]],
+["Neighbourhood",[["Wall sand","#f3e3c3"],["Wall sky","#cfe3f0"],["Wall blush","#f6d0c4"],["Wall mint","#d8ecd0"],["Roof red","#c8553d"],["Roof blue","#3e6e9e"],["Roof slate","#5a5f73"],["Roof teal","#2f7a6a"],["Window","#9fd3ee"],["Road","#5b6068"],["Hills","#7fbf6a"],["Mountains","#9db8d6"]]],
+["Sky and ink",[["Summer top","#3a78d0"],["Summer horizon","#c4ecff"],["Winter top","#7f98b8"],["Winter horizon","#e6edf4"],["Winter tint","#dbe4f6"],["Outline ink","#141626"],["Sun","#ffd34d"]]],
+["UI",[["Caption white","#ffffff"],["Active word","#ffd23f"],["Caption stroke","#1c1b22"],["Cross","#e8453c"]]]];
+document.getElementById("pal").innerHTML=pal.map(([g,cs])=>`<h3>${g}</h3><div class="sw">${cs.map(([n,c])=>`<div><i style="background:${c}"></i><span>${n}<br><code>${c}</code></span></div>`).join("")}</div>`).join("");
+
+const tex=[["Grass","wave stripes, distortion 6, + low noise","0.16","turf, lawn, hills"],["Soil","speckle (Voronoi > 0.16) × noise","0.22","soil bands, mounds, gravel"],["Stone","Voronoi crack lines × noise","0.26","rocks, sidewalks, cave"],["Deep rock","stone + darkening to ×0.42 at 7.5 m down","0.26","rock band, face stones"],["Wood","Z bands, distortion 4","0.20","fences, stakes, roofs, doors"],["Leaf","large Voronoi blotches","0.20","tree crowns, shrubs, pads, reeds"],["Bark","coarse speckle","0.22","trunks"],["Scales","fine Voronoi edges, scale 26","0.10","koi"],["Paint","very low-frequency noise","0.10","everything else"],["None","flat","0","snow, clouds, ice, UI-like effects"]];
+document.getElementById("tex").innerHTML=tex.map(t=>`<tr><td data-l="Kind"><b>${t[0]}</b></td><td data-l="Pattern">${t[1]}</td><td class="n" data-l="Amp.">±${t[2]}</td><td data-l="Used on">${t[3]}</td></tr>`).join("");
+
+const sfx=[["Rewind","reversed rising whoosh with a warble"],["Object appears","pop, pitch varied 0.85–1.25"],["Dig","soft crunch, one per soil piece"],["Fill / drain","filtered rush"],["Koi drop in","splash"],["Ice","crack"],["Waterfall","trickle loop"],["Oxygen","bubbles"],["Heron","wing whoosh, landing thud, strike whoosh"],["Pellets","plip, then a short “nope” with the ✕"],["Spring","chime"]];
+document.getElementById("sfx").innerHTML=sfx.map(r=>`<tr><td data-l="Event"><b>${r[0]}</b></td><td data-l="Sound">${r[1]}</td></tr>`).join("");
+
+document.getElementById("copy").onclick=async e=>{try{await navigator.clipboard.writeText(document.getElementById("cmds").textContent);e.target.textContent="Copied"}catch(_){e.target.textContent="Select the text to copy"}};
+}
+</script>
+</body>
+</html>
