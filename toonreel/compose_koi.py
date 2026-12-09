@@ -1,0 +1,220 @@
+"""Overlays for the koi pilot: word-synced captions, fast-forward chips, chamber labels,
+check badge and hearts. Then encode (optionally muxing audio).
+
+    .venv/bin/python -m toonreel.compose_koi --frames out/koi/frames --meta out/koi/meta.json \
+        --words out/koi/voice/words.json --audio out/koi/mix.wav --out out/koi/koi_pilot.mp4
+"""
+import argparse
+import glob
+import json
+import math
+import os
+import subprocess
+import tempfile
+from concurrent.futures import ProcessPoolExecutor
+
+from PIL import Image, ImageDraw
+
+from toonreel.compose import INK, draw_ff_chip, ease_pop, font
+
+YELLOW = (255, 210, 63)
+GREEN = (88, 196, 92)
+PINK = (242, 98, 140)
+
+
+# ------------------------------------------------------------------ captions
+def chunk_words(words, voff, fps, max_words=3):
+    chunks, cur = [], []
+    for i, w in enumerate(words):
+        cur.append(w)
+        nxt = words[i + 1] if i + 1 < len(words) else None
+        brk = (len(cur) >= max_words or w["word"][-1] in ".,!?" or nxt is None
+               or nxt["start"] - w["end"] > 0.25)
+        if brk:
+            chunks.append(cur)
+            cur = []
+    out = []
+    for k, c in enumerate(chunks):
+        f0 = int(round((c[0]["start"] + voff) * fps))
+        if k + 1 < len(chunks):
+            f1 = int(round((chunks[k + 1][0]["start"] + voff) * fps)) - 1
+        else:
+            f1 = int(round((c[-1]["end"] + voff + 0.6) * fps))
+        out.append({"f0": f0, "f1": f1,
+                    "words": [(w["word"], int(round((w["start"] + voff) * fps))) for w in c]})
+    return out
+
+
+def draw_caption(over, chunk, i, k):
+    W, H = over.size
+    t = (i - chunk["f0"]) / 6
+    s = ease_pop(t)
+    if s <= 0.01:
+        return
+    size = max(8, int(96 * k * s))
+    f = font(size, black=True)
+    words = [w for w, _ in chunk["words"]]
+    active = max([j for j, (_, fw) in enumerate(chunk["words"]) if fw <= i] or [0])
+    space = int(size * 0.28)
+    widths = [f.getbbox(w)[2] - f.getbbox(w)[0] for w in words]
+    total = sum(widths) + space * (len(words) - 1)
+    if total > W * 0.9:      # shrink to fit
+        size = int(size * W * 0.9 / total)
+        f = font(size, black=True)
+        space = int(size * 0.28)
+        widths = [f.getbbox(w)[2] - f.getbbox(w)[0] for w in words]
+        total = sum(widths) + space * (len(words) - 1)
+    x = (W - total) // 2
+    y = int(H * 0.74)
+    d = ImageDraw.Draw(over)
+    for j, w in enumerate(words):
+        col = YELLOW if j == active else (255, 255, 255)
+        d.text((x, y), w, font=f, fill=col, stroke_width=max(2, int(11 * k * s)), stroke_fill=INK, anchor="lm")
+        x += widths[j] + space
+
+
+# ------------------------------------------------------------------ labels / badges
+def draw_label(over, text, ax, ay, t, k):
+    s = ease_pop(t)
+    if s <= 0.01:
+        return
+    W, H = over.size
+    d = ImageDraw.Draw(over)
+    f = font(int(44 * k * s), black=True)
+    bb = f.getbbox(text)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    px, py = int(22 * k * s), int(14 * k * s)
+    x0 = max(int(16 * k), int(ax * W - 26 * k))
+    y1 = int(ay * H - 18 * k)
+    y0 = y1 - th - 2 * py
+    x1 = x0 + tw + 2 * px
+    if x1 > W - 16 * k:
+        x0, x1 = x0 - (x1 - (W - int(16 * k))), W - int(16 * k)
+    # pointer
+    tip = (int(ax * W), int(ay * H))
+    d.polygon([(tip[0] - 14 * k, y1 - 2), (tip[0] + 14 * k, y1 - 2), tip], fill="white", outline=INK)
+    d.rounded_rectangle([x0, y0, x1, y1], radius=int(16 * k * s), fill="white", outline=INK, width=max(2, int(6 * k)))
+    d.polygon([(tip[0] - 11 * k, y1 - 4), (tip[0] + 11 * k, y1 - 4), (tip[0], tip[1] - 6 * k)], fill="white")
+    d.text(((x0 + x1) // 2, (y0 + y1) // 2), text, font=f, fill=INK, anchor="mm")
+
+
+def draw_check(over, t, k):
+    s = ease_pop(t)
+    if s <= 0.01:
+        return
+    W, H = over.size
+    d = ImageDraw.Draw(over)
+    cx, cy, r = W // 2, int(H * 0.16), int(70 * k * s)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=GREEN, outline=INK, width=max(2, int(8 * k)))
+    pts = [(cx - 0.45 * r, cy + 0.02 * r), (cx - 0.12 * r, cy + 0.36 * r), (cx + 0.5 * r, cy - 0.34 * r)]
+    d.line(pts, fill=INK, width=max(3, int(26 * k * s)), joint="curve")
+    d.line(pts, fill="white", width=max(2, int(14 * k * s)), joint="curve")
+
+
+def heart(d, cx, cy, r, fill):
+    pts = []
+    for n in range(40):
+        a = math.tau * n / 40
+        x = 16 * math.sin(a) ** 3
+        y = 13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)
+        pts.append((cx + x * r / 16, cy - y * r / 16))
+    d.polygon(pts, fill=fill, outline=INK, width=max(2, int(r / 7)))
+
+
+def draw_hearts(over, i, f0, k):
+    W, H = over.size
+    d = ImageDraw.Draw(over)
+    for n, (dx, delay, sz) in enumerate(((-0.18, 0, 1.0), (0.05, 6, 0.8), (0.22, 12, 0.9), (-0.02, 20, 0.65))):
+        t = (i - f0 - delay) / 30
+        if t < 0 or t > 1.6:
+            continue
+        s = ease_pop(t * 4)
+        a = 1 - max(0, (t - 1.1) / 0.5)
+        if a <= 0:
+            continue
+        cx = W * (0.5 + dx) + 18 * k * math.sin(t * 6 + n)
+        cy = H * (0.45 - 0.12 * t)
+        layer = Image.new("RGBA", over.size, (0, 0, 0, 0))
+        heart(ImageDraw.Draw(layer), cx, cy, 46 * k * sz * s, PINK)
+        if a < 1:
+            layer.putalpha(layer.getchannel("A").point(lambda v: int(v * a)))
+        over.alpha_composite(layer)
+
+
+# ------------------------------------------------------------------ frame
+CTX = {}
+
+
+def compose_frame(args):
+    fp, outp = args
+    meta, chunks = CTX["meta"], CTX["chunks"]
+    i = int(os.path.basename(fp).split(".")[0])
+    img = Image.open(fp).convert("RGBA")
+    W, H = img.size
+    k = W / 1080
+    over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(over)
+    for f0, f1, text in meta["chips"]:
+        if f0 <= i <= f1:
+            s = ease_pop((i - f0) / 6)
+            if s > 0.01:
+                draw_ff_chip(d, int(48 * k), int(80 * k), text, 1.35 * k * s)
+    for lab in meta["labels"]:
+        if lab["f0"] <= i <= lab["f1"]:
+            ax, ay = lab["pos"][str(i)]
+            draw_label(over, lab["text"], ax, ay, (i - lab["f0"]) / 7, k)
+    if i >= meta["check"]:
+        draw_check(over, (i - meta["check"]) / 8, k)
+    if i >= meta["hearts"]:
+        draw_hearts(over, i, meta["hearts"], k)
+    for c in chunks:
+        if c["f0"] <= i <= c["f1"]:
+            draw_caption(over, c, i, k)
+    Image.alpha_composite(img, over).convert("RGB").save(outp)
+    return i
+
+
+def _init(meta, chunks):
+    CTX["meta"], CTX["chunks"] = meta, chunks
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--frames", required=True)
+    ap.add_argument("--meta", required=True)
+    ap.add_argument("--words", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--audio", default=None)
+    ap.add_argument("--only", default=None, help="comma list of frame numbers -> write PNGs next to --out")
+    ap.add_argument("--jobs", type=int, default=4)
+    a = ap.parse_args()
+    meta = json.load(open(a.meta))
+    chunks = chunk_words(json.load(open(a.words)), meta["voff"], meta["fps"])
+    files = sorted(glob.glob(os.path.join(a.frames, "[0-9]*.png")))
+    if a.only:
+        want = {int(x) for x in a.only.split(",")}
+        files = [f for f in files if int(os.path.basename(f).split(".")[0]) in want]
+        os.makedirs(a.out, exist_ok=True)
+        _init(meta, chunks)
+        for fp in files:
+            compose_frame((fp, os.path.join(a.out, "ov_" + os.path.basename(fp))))
+        print("wrote", len(files), "previews to", a.out)
+        return
+    assert files, "no frames"
+    with tempfile.TemporaryDirectory() as tmp:
+        jobs = [(fp, os.path.join(tmp, f"{int(os.path.basename(fp).split('.')[0]):04d}.png")) for fp in files]
+        with ProcessPoolExecutor(a.jobs, initializer=_init, initargs=(meta, chunks)) as ex:
+            list(ex.map(compose_frame, jobs, chunksize=8))
+        first = int(os.path.basename(files[0]).split(".")[0])
+        cmd = ["ffmpeg", "-y", "-v", "error", "-framerate", str(meta["fps"]), "-start_number", str(first),
+               "-i", os.path.join(tmp, "%04d.png")]
+        if a.audio:
+            cmd += ["-ss", f"{(first - 1) / meta['fps']:.3f}", "-i", a.audio, "-c:a", "aac", "-b:a", "192k", "-shortest"]
+        cmd += ["-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", a.out]
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+        subprocess.run(cmd, check=True)
+    print("wrote", a.out, f"({len(files)} frames)")
+
+
+if __name__ == "__main__":
+    main()

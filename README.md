@@ -148,3 +148,41 @@ ffmpeg -y -i out/house/house_timelapse.mp4 -i out/house/audio.wav -map 0:v -map 
 
 Render speed: on a CPU-only container, a full-size frame takes about 15–25 s.
 On a desktop GPU it takes well under a second.
+
+## Koi pilot (30 s explainer)
+
+An original 30-second explainer in the same toon style as the koi video: a tiny koi outgrows its tank, a pond is dug and filled, the water turns green, and a filter (sponge, bacteria, UV lamp) clears it.
+
+- Script: `scripts_koi/pilot.txt`
+- Narration: ElevenLabs, voice "Ryan – American Documentary Narrator", model `eleven_v4`. It was generated through the ElevenLabs connector, which also returns word timestamps. Save the audio to `out/koi/voice/voice.mp3` and the timestamps to `out/koi/voice/words.json` as `[{word, start, end}]`. With an API key you can use `toonreel/tts.py` instead.
+- Scene: `scenes/koi_pilot.py`. It has three sets (indoor tank, backyard pond, filter cutaway), and the camera cuts between them on the narration's word timings.
+
+Write the scene metadata (sound events, filter label positions, chip timings):
+
+```bash
+.venv/bin/python scenes/koi_pilot.py --meta out/koi/meta.json
+```
+
+Render test stills at half size:
+
+```bash
+.venv/bin/python scenes/koi_pilot.py --stills 60,200,450,680,880 --scale 50 --out out/koi/test
+```
+
+Render all 915 frames (about 9 s per frame on CPU at 4 samples):
+
+```bash
+.venv/bin/python scenes/koi_pilot.py --samples 4 --out out/koi/frames
+```
+
+Mix the narration, music bed (ducked under the voice) and sound effects:
+
+```bash
+.venv/bin/python -m toonreel.koi_audio --meta out/koi/meta.json --voice out/koi/voice/voice.mp3 --out out/koi/mix.wav
+```
+
+Add captions, chips, labels and badges, then encode with the audio:
+
+```bash
+.venv/bin/python -m toonreel.compose_koi --frames out/koi/frames --meta out/koi/meta.json --words out/koi/voice/words.json --audio out/koi/mix.wav --out out/koi/koi_pilot.mp4
+```
