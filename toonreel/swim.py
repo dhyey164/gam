@@ -35,7 +35,8 @@ def _key_lin(obj, path, f, value):
     key(obj, path, f, value, "LINEAR")
 
 
-def animate_fish(root, piv, L, f0, f1, pos_fn, vis_fn, speed_fn, seed=0, period=12.0, step=2, max_bank=0.4):
+def animate_fish(root, piv, L, f0, f1, pos_fn, vis_fn, speed_fn, seed=0, period=12.0, step=2, max_bank=0.4,
+                 max_pitch=0.3):
     """pos_fn(f)->Vector, vis_fn(f)->scale tuple, speed_fn(f)->relative speed (1 = cruise)"""
     parts = rig_bend(root, L)
     fr = list(range(f0 - 3, f1 + 4))
@@ -69,7 +70,7 @@ def animate_fish(root, piv, L, f0, f1, pos_fn, vis_fn, speed_fn, seed=0, period=
         p = P[f]
         d = P[f + 1] - P[f - 1]
         hs = max(1e-5, d.xy.length)
-        pitch = max(-1.4, min(1.4, -math.atan2(d.z, hs)))
+        pitch = max(-max_pitch, min(max_pitch, -math.atan2(d.z, hs)))   # koi glide level; slow bobbing != diving
         rate = (sy.get(f + 1, sy[f]) - sy.get(f - 1, sy[f])) / 2
         roll = max(-max_bank, min(max_bank, -rate * 9))
         spd = speed_fn(f)

@@ -51,11 +51,17 @@ WIN2 = (B_COLD, B_SPRING - 1)        # "when the water turns cold"
 WINTERS = (WIN1, WIN2)
 SNOW = "#f4f8fb"
 PD = 1.0                             # pond depth
-SX0, SX1, SY1, SZ0 = -5.0, 5.0, 7.2, -9.0   # slab extents (front face at y=0)
+SX0, SX1, SY1, SZ0 = -5.0, 5.0, 7.2, -40.0   # slab extents (front face at y=0); deep so high angles never see under it
 REW0, REW1 = B_BUILD, B_BUILD + 26   # rewind: finished pond -> empty lawn
 FILL0 = B_THREE + 12
+QA_ZFRAMES = [30, 120, 300, 450, 600, 760, 860]   # frames toonreel.qa checks for z-fighting (one per beat)
 
 SKY = {"summer": ("#3a78d0", "#c4ecff"), "winter": ("#7f98b8", "#e6edf4")}
+
+
+def fade(u, edge=0.15, gap=0.035):
+    """0 at both ends of a loop phase u in [0,1), 1 in the middle: looping particles shrink out before they wrap"""
+    return smooth((min(u, 1 - u) - gap) / edge)
 
 
 def is_winter(f):
@@ -158,13 +164,15 @@ class Scene(kp.Scene):
         key_socket(top, 1, srgb(SKY["summer"][0]), "CONSTANT")
         key_socket(hor, 1, srgb(SKY["summer"][1]), "CONSTANT")
         key_socket(self.t.tint, 1, (1, 1, 1, 1), "CONSTANT")
+        R = 8                                    # season changes ramp over 8 frames (C10), never a 1-frame cut
         for a, b in WINTERS:
-            key_socket(top, a, srgb(SKY["winter"][0]), "CONSTANT")
-            key_socket(hor, a, srgb(SKY["winter"][1]), "CONSTANT")
-            key_socket(top, b + 1, srgb(SKY["summer"][0]), "CONSTANT")
-            key_socket(hor, b + 1, srgb(SKY["summer"][1]), "CONSTANT")
-            key_socket(self.t.tint, a, srgb("#dbe4f6"), "CONSTANT")
-            key_socket(self.t.tint, b + 1, (1, 1, 1, 1), "CONSTANT")
+            for sock, su, wi in ((top, srgb(SKY["summer"][0]), srgb(SKY["winter"][0])),
+                                 (hor, srgb(SKY["summer"][1]), srgb(SKY["winter"][1])),
+                                 (self.t.tint, (1, 1, 1, 1), srgb("#dbe4f6"))):
+                key_socket(sock, a - R // 2, su)
+                key_socket(sock, a + R // 2, wi)
+                key_socket(sock, b + 1 - R // 2, wi)
+                key_socket(sock, b + 1 + R // 2, su)
         sun = bpy.data.lights.new("Sun", "SUN")
         sun.energy = 4.5
         sun.angle = math.radians(1.5)
@@ -197,9 +205,10 @@ class Scene(kp.Scene):
                 if f < f0 or f > f1:
                     return p0, None, HIDE
                 u = ((f - f0 + ph) % per) / per
-                return p0 + Vector((drift * u + 0.05 * math.sin(f / 7 + ph), 0, -1.6 + 5.2 * (1 - u))), None, (1, 1, 1)
+                w = max(1e-4, fade(u))                       # melts away before the loop wraps (no teleport)
+                return p0 + Vector((drift * u + 0.05 * math.sin(f / 7 + ph), 0, -1.6 + 5.2 * (1 - u))), None, (w,) * 3
 
-            anim(fl, f0 - 2, f1 + 2, fn, 2)
+            anim(fl, f0 - 2, f1 + 2, fn, 1)
 
     # ================================================================ the diorama block
     def block(self):
@@ -240,7 +249,7 @@ class Scene(kp.Scene):
             h = rnd.uniform(0.07, 0.14)
             tufts.cyl((x, y, 0.06 + h / 2), 0.045, h, segs=5, r2=0.0)
         self.put(tufts, "Tufts", COL["grass2"], 0.0)
-        snow = prism("SnowCover", lawn, 0.06, 0.1)
+        snow = prism("SnowCover", lawn, 0.064, 0.1)
         self.mk(snow, SNOW, 0.01, tex="none")
         self.seasonal(snow, True)
         # fence along the back
@@ -269,19 +278,20 @@ class Scene(kp.Scene):
         EVENTS.append((B_SPRING, "chime"))
 
     def tree(self, name, x, y, h):
+        root = self.empty(name, (x, y, 0.05))                    # pivot on the ground: trees grow from their base
         self.put(MB().cyl((0, 0, h * 0.3), 0.14, h * 0.6, segs=8, r2=0.1), name + "Trunk", COL["trunk"], 0.02,
-                 loc=(x, y, 0.05), tex="bark")
+                 parent=root, tex="bark")
         mb = MB()
         r = random.Random(hash(name) & 0xfff)
         for _ in range(5):
             mb.sphere((r.uniform(-0.5, 0.5), r.uniform(-0.5, 0.5), r.uniform(-0.2, 0.6)), r.uniform(0.7, 1.0), segs=14,
                       rings=9)
         crown = self.put(mb, name + "Crown", COL["leaf"] if r.random() < 0.5 else COL["leaf2"], 0.03,
-                         loc=(x, y, h * 0.7), tex="leaf")
+                         loc=(0, 0, h * 0.7 - 0.05), parent=root, tex="leaf")
         cap = self.put(MB().sphere((0, 0, 0.75), 0.75, scale=(1.1, 1.1, 0.45), segs=12, rings=6), name + "Snow", SNOW, 0.02,
                        parent=crown, tex="none")
         self.seasonal(cap, True)
-        return crown
+        return root
 
     # ================================================================ the neighbourhood around the yard
     def ground(self, name, x0, x1, y0, y1):
@@ -292,7 +302,7 @@ class Scene(kp.Scene):
         self.mk(prism(name + "Clay", rect, -1.6, -PD), "#a9734a", 0.014, tex="soil")
         self.mk(prism(name + "Gravel", rect, -2.6, -1.6), "#a8906c", 0.016, tex="soil")
         self.mk(prism(name + "Rock", rect, SZ0, -2.6), "#77736f", 0.016, tex="deeprock")
-        sn = prism(name + "Snow", rect, 0.06, 0.1)
+        sn = prism(name + "Snow", rect, 0.064, 0.1)
         self.mk(sn, SNOW, 0.0, tex="none")
         self.seasonal(sn, True)
 
@@ -344,13 +354,13 @@ class Scene(kp.Scene):
             bf.span(x - 0.06, x + 0.06, 17.4, 17.46, 0.06, 1.2)
         bf.span(-40, 40, 17.38, 17.4, 0.4, 0.5)
         self.put(bf, "BackFences", "#d9c4a4", 0.02, tex="wood")
-        road = MB().span(-90, 90, 20.0, 25.0, 0.06, 0.1)
+        road = MB().span(-89.8, 89.8, 20.0, 25.0, 0.06, 0.106)   # top above the 0.1 snow top (no z-fight)
         self.put(road, "Road", "#5b6068", 0.0, tex="soil")
-        walk = MB().span(-90, 90, 19.0, 20.0, 0.06, 0.12).span(-90, 90, 25.0, 26.0, 0.06, 0.12)
+        walk = MB().span(-89.8, 89.8, 19.0, 20.0, 0.06, 0.12).span(-89.8, 89.8, 25.0, 26.0, 0.06, 0.12)
         self.put(walk, "Sidewalks", "#d9d4c8", 0.0, tex="stone")
         dash = MB()
         for x in range(-88, 90, 4):
-            dash.span(x, x + 2, 22.42, 22.58, 0.1, 0.11)
+            dash.span(x, x + 2, 22.42, 22.58, 0.106, 0.114)
         self.put(dash, "RoadDash", "#f4f0e0", 0.0, tex="none")
         # power poles along the street
         pole = MB()
@@ -411,20 +421,53 @@ class Scene(kp.Scene):
                  prism("PlugR", half_ellipse(X, Y, 0, math.pi / 2, 20), -PD, -0.3)]
         for p, c, tx in zip(plugs, (COL["grass"], "#6b4a2b", "#8b5e3c", "#8b5e3c"), ("grass", "soil", "soil", "soil")):
             self.mk(p, c, 0.014, tex=tx)
+        # The rewind plays the dig backwards: chunks fly from the spoil mounds back into the hole (bottom layer
+        # first) and the mounds shrink.  The dig lifts them out again (turf first) and drops them on the mounds.
+        mounds = [Vector((-3.6, 1.2, 0.06)), Vector((3.7, 1.2, 0.06))]
+        home = {"PlugTurf": 0, "PlugTop": 1, "PlugL": 0, "PlugR": 1}
+        cen = Vector((0, 0.42 * Y * 1.0, 0))
+
+        def flight(p, f0, dur, inward):
+            M = mounds[home[p.name]]
+            c = cen + Vector((0, 0, sum(v.co.z for v in p.data.vertices) / len(p.data.vertices)))
+
+            def fn(f):
+                u = max(0.0, min(1.0, (f - f0) / dur))
+                e = smooth(u) if inward else 1 - smooth(u)
+                sc = 0.35 + 0.65 * e
+                loc = (M - sc * c) * (1 - e) + Vector((0, 0, 1.3 * math.sin(math.pi * e)))
+                return loc, None, (sc,) * 3
+            key(p, "scale", f0 - 1, HIDE if inward else (1, 1, 1), "CONSTANT")
+            key(p, "location", f0 - 1, (0, 0, 0) if not inward else tuple(fn(f0)[0]), "CONSTANT")
+            anim(p, f0, f0 + dur, fn, 1)
+            if inward:
+                key(p, "scale", f0 + dur, (1, 1, 1), "CONSTANT")
+                key(p, "location", f0 + dur, (0, 0, 0), "CONSTANT")
+            else:
+                key(p, "scale", f0 + dur + 1, HIDE, "CONSTANT")
+
         for i, p in enumerate(plugs):
             key(p, "scale", 1, HIDE, "CONSTANT")                     # opening: pond is finished
-            pop(p, REW0 + 18 - 3 * i, 6, sound=(i == 0))            # rewind: soil comes back (bottom first)
-            p.scale = (1, 1, 1)
-            vanish(p, B_DIG + 2 + 8 * i, 5)
+            key(p, "location", 1, (0, 0, 0), "CONSTANT")
+            j = 3 - i                                                # rewind order: R, L, Top, Turf
+            flight(p, REW0 + 6 + 4 * j, 12, True)
+            EVENTS.append((REW0 + 18 + 4 * j, "thud"))
+            flight(p, B_DIG + 2 + 8 * i, 14, False)
             EVENTS.append((B_DIG + 2 + 8 * i, "dig"))
         for i, (x, s) in enumerate(((-3.6, 1.0), (3.7, 0.8))):
             m = self.put(MB().sphere((0, 0, 0), 0.6 * s, scale=(1.3, 1.1, 0.55), segs=14, rings=8), f"Mound{i}",
                          "#8b5e3c", 0.015, loc=(x, 1.2, 0.06), tex="soil")
-            pop(m, B_DIG + 6 + 10 * i, 7, sound=False)
+            pop(m, REW0 + 3, 6, sound=False)                         # rewind: the spoil heaps are back...
+            m.scale = (1, 1, 1)
+            key(m, "scale", REW0 + 18 + 2 * i, (1, 1, 1))            # ...and shrink as their soil flies home
+            key(m, "scale", REW0 + 30, HIDE)
+            m.scale = (1, 1, 1)
+            pop(m, B_DIG + 10 + 8 * i, 8, sound=False)               # dig: heaps grow as chunks land
+            m.scale = (1, 1, 1)
             vanish(m, FILL0 - 4, 5)
         # liner (half shell) + pebbles + reeds
         ring = half_ellipse(X, Y, n=40, center=False) + list(reversed(half_ellipse(X - 0.06, Y - 0.06, n=40, center=False)))
-        liner = [prism("LinerWall", ring, -PD, 0.02), prism("LinerFloor", half_ellipse(X, Y), -PD, -PD + 0.04)]
+        liner = [prism("LinerWall", ring, -PD, 0.02), prism("LinerFloor", half_ellipse(X - 0.06, Y - 0.06), -PD + 0.004, -PD + 0.04)]
         for o in liner:
             self.mk(o, COL["liner"], 0.008)
         peb = MB()
@@ -502,7 +545,7 @@ class Scene(kp.Scene):
         # surface glints
         gl = MB()
         for (x, y, s) in ((-1.2, 0.7, 0.45), (0.9, 1.1, 0.3), (1.6, 0.5, 0.22), (-0.4, 1.4, 0.26)):
-            gl.sphere((x, y, ztop + 0.006), s, scale=(1.0, 0.12, 0.01), segs=10, rings=4)
+            gl.sphere((x, y, ztop + 0.008), s, scale=(1.0, 0.12, 0.004), segs=10, rings=4)
         glints = self.put(gl, "Glints", "#ffffff", 0, mat=self.t.glow("#ffffff", 1.0))
         key(glints, "scale", 1, (1, 1, 1), "CONSTANT")
         key(glints, "scale", REW0 + 4, HIDE, "CONSTANT")
@@ -522,8 +565,9 @@ class Scene(kp.Scene):
                        loc=(-2.6, 9.0, 4.6), mat=self.t.glow("#ffd34d", 2.2))
         pop(sun, B_BOTTOM + 8, 8, sound=False)
         vanish(sun, WIN1[0] - 3, 4)
-        ice = prism("Ice", half_ellipse(X - 0.06, Y - 0.06), ztop - 0.13, ztop + 0.01)
+        ice = prism("Ice", half_ellipse(X - 0.055, Y - 0.05), ztop - 0.13, ztop + 0.01)
         self.mk(ice, "#e3f5fb", 0.012, tex="none")
+        ice.location.y = -0.008                                  # in front of the water's cut face (no z-fight)
         key(ice, "scale", 1, HIDE, "CONSTANT")
         for a, b in WINTERS:
             ice.scale = (1, 1, 1)
@@ -568,7 +612,7 @@ class Scene(kp.Scene):
             ph = rnd.uniform(0, per)
             anim(b, 1, REW0 + 2, lambda f, p0=p0, per=per, ph=ph: (
                 p0 + Vector((0.05 * math.sin(f / 5 + ph), 0, (WATER_Z - 0.05 - p0.z) * (((f + ph) % per) / per))), None,
-                (1, 1, 1) if f < REW0 else HIDE), 2)
+                (max(1e-4, fade(((f + ph) % per) / per)),) * 3 if f < REW0 else HIDE), 1)
 
     # ================================================================ stakes + string (the plan)
     def plan(self):
@@ -627,29 +671,101 @@ class Scene(kp.Scene):
                 pop(o, B_SPRING + 4 + 2 * i + 3 * k_, 6, sound=False)
 
     def waterfall(self):
+        """A two-step rock spillway at the back of the pond with an opaque, streaking water ribbon, foam, splash
+        droplets and O2 bubbles.  It must read as a waterfall in under a second (C7): the water visibly starts at
+        the top lip and runs down, stops (freezes) in the cold-water winter, and restarts in spring."""
         f0 = B_FALL - 2
-        base = Vector((0.2, PR[1] * 1.12, 0.06))
-        for i, (dx, dy, z, r) in enumerate(((-0.45, 0.15, 0.2, 0.42), (0.45, 0.2, 0.2, 0.4), (0.0, 0.35, 0.25, 0.45),
-                                             (-0.3, 0.35, 0.55, 0.32), (0.32, 0.4, 0.55, 0.3), (0.0, 0.5, 0.82, 0.3))):
-            rk = self.put(rock(MB(), (0, 0, 0), r, scale=(rnd.uniform(1.0, 1.4), rnd.uniform(0.85, 1.1), rnd.uniform(0.6, 0.85)),
-                               seed=800 + i), f"FallRock{i}",
-                          rnd.choice(COL["stone"]), 0.014, loc=base + Vector((dx, dy, z)), tex="stone")
-            pop(rk, f0 + 2 * i, 7, sound=(i % 2 == 0))
-        spill = MB().poly([(-0.18, 0.1, 0.95), (0.18, 0.1, 0.95), (0.22, -0.4, WATER_Z - 0.08),
-                           (-0.22, -0.4, WATER_Z - 0.08)], [(0, 1, 2, 3)])
-        sp = self.see_through(spill.obj("FallSpill"), self.t.water("FallSpill", "#d7f3fb", 0.8, FRAMES, 1.0, 0.0)[0])
-        sp.location = base
-        pop(sp, f0 + 14, 6, sound=False)
-        EVENTS.append((f0 + 14, "trickle"))
-        foam = annulus("Foam", 0.5, 1.0, 24)
-        foam.location = base + Vector((0, -0.45, WATER_Z + 0.012 - base.z))
-        self.mk(foam, "#ffffff", 0.0, tex="none")
-        anim(foam, 1, FRAMES, lambda f: (None, None, HIDE if (f < f0 + 16 or WIN2[0] <= f <= WIN2[1]) else
-                                         (0.32 + 0.03 * math.sin(f / 3), 0.22 + 0.02 * math.cos(f / 4), 1)), 1)
-        key(sp, "scale", WIN2[0] - 1, (1, 1, 1), "CONSTANT")
-        key(sp, "scale", WIN2[0], HIDE, "CONSTANT")
-        key(sp, "scale", WIN2[1] + 1, (1, 1, 1), "CONSTANT")
-        src = base + Vector((0, -0.6, 0))
+        xc = 0.2
+        stones = [  # (x, y, z, r, scale, jitter): A = top ledge, B = mid ledge, then framing boulders
+            (xc, 2.48, 0.78, 0.46, (1.25, 1.0, 0.4), 0.05), (xc, 2.06, 0.38, 0.5, (1.35, 0.8, 0.42), 0.05),
+            (xc, 2.86, 1.12, 0.4, (1.2, 0.9, 0.6), 0.12),
+            (xc - 0.66, 2.4, 0.5, 0.42, (1.0, 1.0, 1.0), 0.14), (xc + 0.68, 2.42, 0.48, 0.4, (1.0, 1.0, 1.05), 0.14),
+            (xc - 0.56, 1.98, 0.16, 0.36, (1.1, 0.9, 0.85), 0.14), (xc + 0.6, 1.95, 0.14, 0.34, (1.1, 0.9, 0.9), 0.14),
+            (xc - 0.5, 2.82, 0.95, 0.3, (1.0, 1.0, 1.0), 0.14), (xc + 0.55, 2.84, 0.92, 0.3, (1.0, 1.0, 1.0), 0.14),
+        ]
+        for i, (x, y, z, r, sc, jit) in enumerate(stones):
+            rk = self.put(rock(MB(), (0, 0, 0), r, scale=sc, seed=800 + i, jitter=jit, tilt=0.05 if i < 2 else 0.25),
+                          f"FallRock{i}", COL["stone"][i % 4], 0.014, loc=(x, y, z), tex="stone")
+            pop(rk, f0 + 2 * i, 7, sound=(i % 3 == 0))
+        # ribbon profile (y, z): along ledge A, fall onto ledge B, along B, fall into the pond
+        topA, topB = 0.78 + 0.46 * 0.4 + 0.03, 0.38 + 0.5 * 0.42 + 0.03
+        prof = []
+        for k in range(8):                                   # run along ledge A
+            prof.append((2.95 - 0.12 * k, topA + 0.02 - 0.004 * k))
+        y0, z0 = prof[-1]
+        for k in range(1, 10):                               # parabolic drop A -> B
+            t = k / 9
+            prof.append((y0 - 0.32 * t, z0 + (topB - z0) * t ** 1.7))
+        y0, z0 = prof[-1]
+        for k in range(1, 4):                                # run along ledge B
+            prof.append((y0 - 0.09 * k, z0 - 0.005 * k))
+        y0, z0 = prof[-1]
+        for k in range(1, 13):                               # drop B -> water
+            t = k / 12
+            prof.append((y0 - 0.38 * t, z0 + (WATER_Z - 0.03 - z0) * t ** 1.6))
+        bm = bmesh.new()
+        uvl = bm.loops.layers.uv.new("UVMap")
+        rows, vacc = [], 0.0
+        for j, (y, z) in enumerate(prof):
+            if j:
+                vacc += math.hypot(y - prof[j - 1][0], z - prof[j - 1][1])
+            w = 0.21 + 0.06 * j / len(prof)
+            xo = 0.015 * math.sin(j * 0.9)
+            rows.append(([bm.verts.new((xc + xo + w * (2 * u - 1), y, z)) for u in (0, 0.5, 1)], vacc))
+        for (r0, v0), (r1, v1) in zip(rows, rows[1:]):
+            for c in range(2):
+                fc = bm.faces.new((r0[c], r0[c + 1], r1[c + 1], r1[c]))
+                for lp, (uu, vv) in zip(fc.loops, ((c / 2, v0), ((c + 1) / 2, v0), ((c + 1) / 2, v1), (c / 2, v1))):
+                    lp[uvl].uv = (uu, vv)
+        total = vacc
+        from toonreel.anime import falling_water
+        mat, reveal = falling_water("FallWater", frames=FRAMES, length=total)
+        sp = _finish("FallRibbon", bm)
+        sp.data.materials.append(mat)
+        sp.visible_shadow = False
+        flow0 = f0 + 16
+        key_socket(reveal, 1, -0.01, "CONSTANT")
+        key_socket(reveal, flow0, -0.01, "LINEAR")
+        key_socket(reveal, flow0 + 14, total + 0.05, "CONSTANT")
+        key_socket(reveal, WIN2[0] + 6, total + 0.05, "LINEAR")      # cold: the flow thins to nothing from the top
+        key_socket(reveal, WIN2[0] + 18, -0.01, "CONSTANT")
+        key_socket(reveal, WIN2[1] - 14, -0.01, "LINEAR")            # spring: it starts again
+        key_socket(reveal, WIN2[1], total + 0.05, "CONSTANT")
+        EVENTS.append((flow0, "trickle"))
+
+        def flow_w(f, ramp=8):
+            if f < flow0 + 12:
+                return 0.0
+            if f < WIN2[0] + 12:
+                return smooth((f - flow0 - 12) / ramp) * (1 - smooth((f - WIN2[0] - 4) / ramp))
+            return smooth((f - WIN2[1] + 2) / ramp)
+
+        # foam: lumpy white puffs where each drop lands, wobbling
+        land_b = Vector((xc, prof[17][0], topB + 0.02))
+        land_w = Vector((xc, prof[-1][0] - 0.05, WATER_Z + 0.01))
+        for i in range(14):
+            at = land_w if i < 10 else land_b
+            off = Vector((rnd.uniform(-0.32, 0.32), rnd.uniform(-0.18, 0.14), -0.01 + 0.0045 * i))   # unique heights
+            r = rnd.uniform(0.07, 0.13) * (1.0 if i < 10 else 0.7)
+            fm = self.put(MB().sphere((0, 0, 0), r, scale=(1.3, 1.0, 0.6), segs=10, rings=6), f"Foam{i}", "#ffffff",
+                          0.01, loc=at + off, tex="none")
+            ph = rnd.uniform(0, 6)
+            anim(fm, 1, FRAMES, lambda f, ph=ph: (None, None, (max(1e-4, flow_w(f) * (1 + 0.14 * math.sin(f / 3 + ph))),) * 3), 2)
+        # splash droplets: little ballistic arcs off the landing (shrink out before each loop wraps)
+        for i in range(16):
+            v = Vector((rnd.uniform(-0.35, 0.35), rnd.uniform(-0.5, -0.1), rnd.uniform(0.35, 0.6)))
+            per = rnd.randint(16, 24)
+            ph = rnd.uniform(0, per)
+            dr = self.put(MB().sphere((0, 0, 0), rnd.uniform(0.02, 0.035), segs=6, rings=4), f"Drop{i}", "#e9fbff",
+                          0.004, loc=land_w, tex="none")
+
+            def fn(f, v=v, per=per, ph=ph):
+                u = ((f + ph) % per) / per
+                p = land_w + Vector((v.x * u, v.y * u, v.z * u - 0.75 * u * u))
+                return p, None, (max(1e-4, flow_w(f) * fade(u, 0.3, 0.05)),) * 3
+
+            anim(dr, 1, FRAMES, fn, 1)
+        src = land_w
         for i in range(22):
             p0 = Vector((src.x + rnd.uniform(-0.5, 0.5), rnd.uniform(0.5, 1.3), -0.66))
             b = self.put(MB().sphere((0, 0, 0), rnd.uniform(0.025, 0.05), segs=8, rings=5), f"O2Bub{i}", "#f2fcff", 0.004,
@@ -661,47 +777,91 @@ class Scene(kp.Scene):
                 if f < B_OXY - 4 or f >= B_HERON:
                     return p0, None, HIDE
                 u = ((f + ph) % per) / per
-                return p0 + Vector((0.04 * math.sin(f / 4 + ph), 0, (WATER_Z - 0.04 - p0.z) * u)), None, (1, 1, 1)
+                w = max(1e-4, fade(u) * smooth((f - B_OXY + 4) / 6) * (1 - smooth((f - B_HERON + 8) / 7)))
+                return p0 + Vector((0.04 * math.sin(f / 4 + ph), 0, (WATER_Z - 0.04 - p0.z) * u)), None, (w,) * 3
 
-            anim(b, B_OXY - 6, B_HERON + 1, fn, 2)
+            anim(b, B_OXY - 6, B_HERON + 1, fn, 1)
         EVENTS.append((B_OXY, "bubbles"))
         LABELS.append(("OXYGEN", Vector((0.75, -0.02, -0.5)), B_OXY + 2, B_HERON - 1))
+        LABELS.append(("WATERFALL", Vector((xc + 0.9, 2.3, 1.2)), flow0 + 4, B_OXY + 1))
 
     def koi(self):
         """5 koi wander the half pond on meandering loops (burst-and-glide, banking, body bend),
-        slow and deep in winter, scatter from the heron, dart into the cave, and one leaps at the end"""
-        specs = [("kohaku", 0.58, 1.8, 0.48, 0.86, 200, 1, 0.0, -0.3), ("ogon", 0.5, 1.4, 0.4, 0.82, 170, -1, 2.0, -0.42),
-                 ("showa", 0.5, 1.65, 0.52, 0.95, 240, 1, 3.6, -0.55), ("sanke", 0.46, 1.1, 0.36, 0.72, 150, -1, 4.8, -0.36),
-                 ("kohaku", 0.42, 1.5, 0.44, 0.9, 185, 1, 1.1, -0.66)]
-        cave = Vector((-1.2, 1.25, -0.78))
+        slow and deep in winter, scatter from the heron, dart into the cave, and one leaps at the end.
+        Paths are planned first, then constrained (C3): above the pebbles, inside the liner, around the cave,
+        and pushed apart from each other with a smoothed separation pass, so nothing ever intersects."""
+        # (pattern, length, width fraction, half-height, centre y, period, direction, phase, depth): loops are shaped
+        # to the pond outline (x range follows the wall at each y) so they never need clamping (no wall-sliding)
+        specs = [("kohaku", 0.58, 0.9, 0.33, 0.86, 200, 1, 0.0, -0.3), ("ogon", 0.5, 0.7, 0.3, 0.84, 170, -1, 2.0, -0.42),
+                 ("showa", 0.5, 0.82, 0.32, 0.88, 240, 1, 3.6, -0.55), ("sanke", 0.46, 0.55, 0.26, 0.8, 150, -1, 4.8, -0.36),
+                 ("kohaku", 0.42, 0.75, 0.3, 0.86, 185, 1, 1.1, -0.62)]
+        CAVE_C, CAVE_R = Vector((-1.2, 1.42)), (1.12, 0.88)      # keep-out ellipse (xy) around the cave + rocks
         land = FILL0 + 8
         j0 = B_OUT - 14
+        ZMIN, ZMAX = -0.68, -0.22                               # pebble tops are at ~-0.88; body half-height ~0.07
+        frames = list(range(FILL0 - 6, FRAMES + 6))
 
         def winter_w(f):
             w = 0.0
-            for a, b in WINTERS:
-                w = max(w, smooth(min(f - a + 10, b - f + 10) / 20))
+            for a_, b_ in WINTERS:
+                w = max(w, smooth(min(f - a_ + 10, b_ - f + 10) / 20))
             return w
 
+        def cave_w(f):
+            return smooth((f - (B_CAVE - 34)) / 22)
+
+        def keep_out(p, w):
+            """swim in FRONT of the cave (push toward -y only): a radial push traps fish in the corner by the wall"""
+            dx = (p.x - CAVE_C.x) / CAVE_R[0]
+            if abs(dx) < 1 and w > 0:
+                front = CAVE_C.y - CAVE_R[1] * math.sqrt(1 - dx * dx)
+                if p.y > front:
+                    p = p.lerp(Vector((p.x, front, p.z)), w)
+            return p
+
+        def clamp(p, L):
+            q = (p.x / (PR[0] - 0.52)) ** 2 + (p.y / (PR[1] - 0.46)) ** 2
+            if q > 1:
+                p = Vector((p.x / math.sqrt(q), p.y / math.sqrt(q), p.z))
+            return Vector((p.x, max(0.3 + L * 0.2, p.y), max(ZMIN, min(ZMAX, p.z))))
+
+        def via_door(a_, door, b_, t):
+            """a -> door (arriving heading +y) -> straight into b, at an even speed (time split by distance)"""
+            l1, l2 = (door - a_).length * 1.15, (b_ - door).length
+            sp = max(0.35, min(0.8, l1 / (l1 + l2)))
+            t = t - 0.4 * math.sin(math.tau * t) / math.tau          # soft start / stop only
+            if t < sp:
+                u = t / sp
+                c1, c2 = a_.lerp(door, 0.5), door - Vector((0, 0.35, 0))
+                return (a_ * (1 - u) ** 3 + c1 * 3 * u * (1 - u) ** 2 + c2 * 3 * u * u * (1 - u) + door * u ** 3)
+            u = (t - sp) / (1 - sp)
+            return door.lerp(b_, u)
+
+        def via_door_out(a_, door, b_, t):
+            if t < 0.4:
+                u = t / 0.4
+                return a_.lerp(door, u * u)
+            u = (t - 0.4) / 0.6
+            c1, c2 = door - Vector((0, 0.35, 0)), b_.lerp(door, 0.5)
+            return door * (1 - u) ** 3 + c1 * 3 * u * (1 - u) ** 2 + c2 * 3 * u * u * (1 - u) + b_ * u ** 3
+
+        fish = []
         for i, (pat, L, A, B, cy, per, dirn, th0, z) in enumerate(specs):
-            self.tex = "scales"
-            k, piv = make_koi(self, self.t, f"PondKoi{i}", length=L, pattern=pat, seed=40 + i)
-            self.tex = "paint"
             r = random.Random(60 + i)
             ph1, ph2, ph3, burst = r.uniform(0, 6), r.uniform(0, 6), r.uniform(0, 6), r.uniform(45, 75)
-            dart0 = B_CAVE + 6 + 3 * i
+            dart0 = B_CAVE - 14 + 8 * i                         # one at a time through the arch
             drop_f = land + 3 * i
+            lane = (0.0, -0.07, 0.07, -0.11, 0.11)[i]             # biggest koi takes the middle of the arch
+            inside = Vector((-1.2 + 0.6 * lane, 1.28, -0.8))
+            door = Vector((-1.2 + lane, 0.78, -0.76))               # approach the arch from the front (-y)
 
-            def path(th, f, ww, A=A, B=B, cy=cy, z=z, ph1=ph1, ph2=ph2, ph3=ph3, i=i):
-                rr = (1 + 0.14 * math.sin(2 * th + ph1) + 0.07 * math.sin(3 * th + ph2)) * (1 - 0.3 * ww)
-                x = A * rr * math.cos(th) + 0.18 * math.sin(f / 57 + ph3)
+            def path(th, f, ww, A=A, B=B, cy=cy, z=z, ph1=ph1, ph2=ph2, ph3=ph3, L=L):
+                rr = (1 + 0.1 * math.sin(2 * th + ph1) + 0.05 * math.sin(3 * th + ph2)) * (1 - 0.3 * ww)
                 y = cy + B * rr * math.sin(th)
-                zz = (z + (-0.8 - z) * ww) + 0.07 * math.sin(f / 37 + ph2) + 0.03 * math.sin(th * 3 + ph1)
-                y = max(0.28 + L * 0.2, y)
-                q = (x / (PR[0] - 0.3)) ** 2 + (y / (PR[1] - 0.25)) ** 2
-                if q > 1:
-                    x, y = x / math.sqrt(q), max(0.3, y / math.sqrt(q))
-                return Vector((x, y, zz))
+                xm = (PR[0] - 0.6) * math.sqrt(max(0.0, 1 - (y / (PR[1] - 0.46)) ** 2))
+                x = A * xm * (0.92 + 0.08 * math.sin(f / 57 + ph3)) * math.cos(th) * (1 - 0.3 * ww)
+                zz = (z + (-0.62 - z) * ww) + (0.05 * math.sin(f / 37 + ph2) + 0.02 * math.sin(th * 3 + ph1)) * (1 - 0.8 * ww)
+                return clamp(keep_out(Vector((x, y, zz)), cave_w(f)), L)
 
             def speed(f, burst=burst, ph1=ph1):
                 s_ = 1.0 + 0.55 * max(0.0, math.sin(math.tau * f / burst + ph1)) ** 3 - 0.15
@@ -709,29 +869,35 @@ class Scene(kp.Scene):
                     s_ *= 2.3          # spooked by the heron
                 return s_ * (1 - 0.72 * winter_w(f))
 
-            P, V, S = {}, {}, {}
+            P, V, S, free = {}, {}, {}, {}
             th, st = th0, {}
-            for f in range(FILL0 - 6, FRAMES + 6):
+            for f in frames:
                 th += dirn * math.tau / per * speed(f)
                 ww = winter_w(f)
                 p = path(th, f, ww)
-                vis = (1, 1, 1)
+                vis, fr_ = (1, 1, 1), 1.0
                 if f < drop_f:
-                    p, vis = p + Vector((0, 0, 2.0)), HIDE
+                    p, vis, fr_ = p + Vector((0, 0, 2.0)), HIDE, 0.0
                 elif f < drop_f + 9:
                     t = (f - drop_f) / 9
                     p = p + Vector((0, 0, 2.0 * (1 - t) ** 2))
-                elif dart0 <= f < B_COLD:
-                    t = (f - dart0) / 14
+                elif dart0 <= f < B_COLD:                      # dart into the cave through the front arch
+                    t = (f - dart0) / 25
                     st.setdefault("dart", p.copy())
-                    if t >= 1:
-                        p, vis = cave.copy(), HIDE
+                    fr_ = 1 - smooth(t / 0.5)                  # still steers around others on the approach
+                    if t >= 0.88:                              # gone into the dark
+                        p, vis = inside.copy(), HIDE
                     else:
-                        p, vis = st["dart"].lerp(cave, smooth(t)), (1 - 0.6 * t,) * 3
-                elif B_COLD <= f < B_COLD + 22:       # come back out of the cave
-                    t = smooth((f - B_COLD) / 22)
-                    p, vis = cave.lerp(p, t), (0.4 + 0.6 * t,) * 3
+                        p = via_door(st["dart"], door, inside, smooth(t / 0.88))
+                        vis = (1 - 0.7 * smooth((t - 0.5) / 0.38),) * 3
+                elif B_COLD <= f < B_COLD + 10 * i:            # wait in the cave, then leave one by one
+                    p, vis, fr_ = inside.copy(), HIDE, 0.0
+                elif B_COLD + 10 * i <= f < B_COLD + 10 * i + 24:  # and back out the same way
+                    t = smooth((f - B_COLD - 10 * i) / 24)
+                    p, vis = via_door_out(inside, door, p, t), (0.4 + 0.6 * smooth(t / 0.4),) * 3
+                    fr_ = smooth((t - 0.5) / 0.5)          # clear of the door: may steer around the others
                 if i == 0 and B_KOI - 10 <= f <= j0 + 26:
+                    fr_ = 0.0
                     start = Vector((-0.95, 0.62, -0.34))
                     if f < j0:
                         t = smooth((f - (B_KOI - 10)) / (j0 - B_KOI + 10))
@@ -743,9 +909,69 @@ class Scene(kp.Scene):
                         p = start.lerp(st["end"], t) + Vector((0, 0, 1.4 * 4 * t * (1 - t)))
                         if f == j0 + 26:
                             th = -1.2
-                P[f], V[f], S[f] = p, vis, speed(f)
+                P[f], V[f], S[f], free[f] = p, vis, speed(f), fr_
             if i == 0:
                 self.leap_end = st["end"]
+            fish.append((i, pat, L, P, V, S, free, drop_f))
+
+        # separation: segment-vs-segment distance between bodies, pushes low-passed over time
+        def seg(P, f, L):
+            d = P[min(f + 1, frames[-1])] - P[max(f - 1, frames[0])]
+            d = d.normalized() if d.length > 1e-6 else Vector((1, 0, 0))
+            return P[f] + d * 0.5 * L, P[f] - d * 0.62 * L
+
+        def closest(p1, q1, p2, q2):
+            d1, d2, r_ = q1 - p1, q2 - p2, p1 - p2
+            a_, e_, f_ = d1.dot(d1), d2.dot(d2), d2.dot(r_)
+            c_, b_ = d1.dot(r_), d1.dot(d2)
+            den = a_ * e_ - b_ * b_
+            s_ = max(0, min(1, (b_ * f_ - c_ * e_) / den)) if den > 1e-9 else 0
+            t_ = max(0, min(1, (b_ * s_ + f_) / e_))
+            s_ = max(0, min(1, (b_ * t_ - c_) / a_))
+            return p1 + d1 * s_, p2 + d2 * t_
+
+        def lowpass(D, n=6):
+            out = {}
+            for f in frames:
+                acc, cnt = Vector((0, 0, 0)), 0
+                for g in range(f - n, f + n + 1):
+                    if g in D:
+                        acc += D[g]
+                        cnt += 1
+                out[f] = acc / cnt
+            return out
+
+        for _ in range(30):
+            pushes = [{f: Vector((0, 0, 0)) for f in frames} for _ in fish]
+            for f in frames:
+                for ia in range(len(fish)):
+                    for ib in range(ia + 1, len(fish)):
+                        _, _, La, Pa, Va, _, Fa, _ = fish[ia]
+                        _, _, Lb, Pb, Vb, _, Fb, _ = fish[ib]
+                        if Va[f] == HIDE or Vb[f] == HIDE:
+                            continue
+                        ca, cb = closest(*seg(Pa, f, La), *seg(Pb, f, Lb))
+                        need = 0.16 * (La + Lb) + 0.13
+                        dv = ca - cb
+                        gap = dv.length
+                        if gap < need:
+                            n_ = dv / gap if gap > 1e-6 else Vector((0, 0, 1))
+                            amt = (need - gap) * 0.8
+                            wa, wb = Fa[f], Fb[f]
+                            if wa + wb == 0:
+                                continue
+                            pushes[ia][f] += n_ * amt * 2 * wa / (wa + wb)
+                            pushes[ib][f] -= n_ * amt * 2 * wb / (wa + wb)
+            for k_, (i, pat, L, P, V, S, free, drop_f) in enumerate(fish):
+                D = lowpass(pushes[k_])
+                for f in frames:
+                    if free[f] > 0:
+                        P[f] = P[f].lerp(clamp(keep_out(P[f] + D[f], cave_w(f)), L), free[f])
+
+        for i, pat, L, P, V, S, free, drop_f in fish:
+            self.tex = "scales"
+            k, piv = make_koi(self, self.t, f"PondKoi{i}", length=L, pattern=pat, seed=40 + i)
+            self.tex = "paint"
             animate_fish(k, piv, L, FILL0 - 2, FRAMES, P.__getitem__, V.__getitem__, S.__getitem__, seed=i)
             EVENTS.append((drop_f + 9, "splash"))
         self.splash(Vector((-0.95, 0.62, WATER_Z + 0.01)), j0 + 3, 10)
@@ -783,32 +1009,35 @@ class Scene(kp.Scene):
         self.put(MB().sphere((0.06, -0.075, 0.025), 0.018).sphere((0.06, 0.075, 0.025), 0.018), "HeronEye", "#1c1b22", 0,
                  parent=head)
         land = B_HERON + 14
-        leave0, leave1 = B_CAVE + 20, B_COLD - 1
+        leave0, leave1 = B_CAVE + 4, B_COLD - 1
+        arrive = B_HERON - 18
         stand = Vector((3.2, 1.1, 0.06))
-        sky_in = Vector((7.0, 6.0, 4.5))
-        sky_out = Vector((-2.0, 9.0, 6.0))
+        sky_in = Vector((5.6, 4.6, 3.2))
+        sky_out = Vector((1.6, 6.8, 3.6))
 
         def fn(f):
-            if f < B_HERON - 2 or f > leave1:
+            if f < arrive or f > leave1:
                 return sky_in, None, HIDE
             if f < land:
-                t = smooth((f - (B_HERON - 2)) / (land - B_HERON + 2))
-                return sky_in.lerp(stand, t) + Vector((0, 0, 0.6 * math.sin(math.pi * t))), None, (1, 1, 1)
+                t = smooth((f - arrive) / (land - arrive))
+                g = smooth((f - arrive) / 7)                  # glides in out of the distance
+                return sky_in.lerp(stand, t) + Vector((0, 0, 0.6 * math.sin(math.pi * t))), None, (g, g, g)
             if f < leave0:
                 return stand, None, (1, 1, 1)
             t = smooth((f - leave0) / (leave1 - leave0))
-            return stand.lerp(sky_out, t), None, (1, 1, 1)
+            g = 1 - smooth((f - (leave1 - 8)) / 8)            # shrinks away into the distance
+            return stand.lerp(sky_out, t), None, (max(g, 1e-4),) * 3
 
-        anim(root, B_HERON - 4, leave1 + 2, fn, 1)
-        EVENTS.append((B_HERON, "flap"))
+        anim(root, arrive - 2, leave1 + 2, fn, 1)
+        EVENTS.append((arrive + 4, "flap"))
         EVENTS.append((land, "thud"))
         EVENTS.append((leave0, "flap"))
 
         def flapping(f):
-            return (B_HERON - 2 <= f < land + 2) or (leave0 <= f <= leave1)
+            return (arrive <= f < land + 2) or (leave0 <= f <= leave1)
 
         for pv, s in wings:
-            anim(pv, B_HERON - 4, leave1 + 2,
+            anim(pv, arrive - 2, leave1 + 2,
                  lambda f, s=s: (None, (s * (0.9 * math.sin(f * 0.9) + 0.5) if flapping(f) else 0, 0, 0), None), 1)
         strike = B_MEAL - 4
         for f, ang in ((1, 0), (strike - 6, -0.15), (strike, 1.25), (strike + 10, 1.25), (strike + 18, 0)):
@@ -848,30 +1077,41 @@ class Scene(kp.Scene):
             if i % 3 == 0:
                 EVENTS.append((f0 + 10, "plip"))
         EVENTS.append((B_STOP + 8, "nope"))
-        for c in self.crowns:          # 50 years later: trees grow
-            key(c, "scale", B_KOI - 4, (1, 1, 1))
-            key(c, "scale", B_KOI + 30, (1.3, 1.3, 1.3))
+        for c in self.crowns:          # 50 years later: whole trees grow from the ground, slowly
+            key(c, "scale", B_KOI - 10, (1, 1, 1))
+            key(c, "scale", B_KOI + 50, (1.3, 1.3, 1.3))
 
     # ================================================================ one continuous camera
-    WAYPOINTS = [   # frame, camera position, look-at, lens
-        (1, (0.4, -0.85, -0.42), (0.0, 0.7, -0.5), 30),
-        (60, (-0.25, -1.2, -0.32), (0.0, 0.75, -0.45), 30),
-        (100, (-1.6, -7.6, 3.9), (0.0, 1.6, 0.3), 28),
-        (141, (-0.9, -8.3, 4.3), (0.0, 1.5, 0.2), 28),
-        (190, (1.3, -6.8, 1.5), (0.0, 0.7, -0.3), 30),
-        (240, (0.6, -4.7, 0.2), (0.0, 0.6, -0.25), 30),
-        (300, (-0.8, -5.0, 0.6), (0.0, 0.5, -0.2), 30),
-        (345, (-2.3, -5.2, 3.6), (0.0, 1.0, 0.4), 28),
-        (405, (-0.9, -3.2, 2.0), (0.1, 1.6, 0.5), 28),
-        (460, (1.5, -3.7, 1.8), (2.5, 1.0, 1.1), 28),
-        (500, (2.3, -3.3, 1.2), (2.3, 0.9, 1.0), 28),
-        (548, (-0.5, -1.9, -0.35), (-1.1, 1.1, -0.7), 30),
-        (600, (-2.7, -6.2, 3.1), (0.0, 1.3, 0.2), 28),
-        (650, (-1.2, -5.7, 2.6), (0.0, 1.0, 0.2), 28),
-        (700, (0.9, -3.7, 2.4), (0.1, 0.8, 0.4), 28),
-        (760, (3.3, -7.2, 3.4), (0.0, 1.5, 0.7), 28),
-        (800, (1.2, -5.3, 1.1), (0.0, 0.6, 0.7), 28),
-        (870, (0.0, -9.8, 3.1), (0.0, 1.6, 0.8), 28),
+    # One continuous 3D flight (no cuts): orbits left/right, cranes up over the yard, swoops down to the glass,
+    # low skims past the waterfall/heron, lens 24-32 mm, designed roll per beat + automatic banking.
+    # Limits (checked by toonreel.qa void/camera): from in front (y<0) the frame bottom must still aim at +y,
+    # so pitch-down + half the vertical FOV stays under ~85 deg.
+    WAYPOINTS = [   # frame, camera position, look-at, lens, roll (deg)
+        (1, (1.1, -0.85, -0.42), (0.1, 0.7, -0.5), 30, 0),             # at the glass: hero koi grows
+        (48, (-0.9, -1.0, -0.28), (-0.1, 0.8, -0.45), 30, -3),         # slide left along the cut face
+        (82, (-3.0, -3.2, 1.6), (0.0, 1.0, -0.25), 26, -6),            # crane up + back: rewind
+        (106, (-3.4, -4.2, 3.8), (0.1, 1.1, -0.2), 28, -4),            # high over the empty lawn
+        (134, (1.6, -4.0, 4.0), (0.0, 1.1, -0.2), 28, 3),               # swing over to the right: stakes + string
+        (164, (4.4, -3.8, 2.6), (0.4, 0.9, -0.3), 26, 6),              # orbit right: dig, chunks fly to the mounds
+        (198, (2.5, -1.7, -0.2), (1.3, 0.5, -0.5), 28, 2),             # swoop down to the glass: 3 FT ruler
+        (236, (0.2, -2.4, -0.35), (-0.6, 0.6, -0.45), 28, 0),          # cross-section: warm on top, cool below
+        (264, (-1.6, -2.2, 0.1), (-0.6, 0.6, -0.4), 28, -3),
+        (302, (0.8, -2.6, 0.5), (-0.3, 0.6, -0.35), 28, 2),            # winter: ice on top, liquid below
+        (338, (-3.2, -1.6, 3.6), (-0.2, 1.0, 0.25), 32, -6),           # crane up left: lilies
+        (372, (-1.2, -1.0, 3.0), (0.2, 1.6, 0.4), 30, -2),
+        (402, (2.2, -1.3, 1.3), (0.2, 1.9, 0.4), 28, 4),               # low skim to the waterfall as it starts
+        (432, (1.2, -2.6, 0.6), (0.3, 1.0, -0.2), 26, 2),              # pull back low: fall + O2 bubbles
+        (466, (4.6, -1.0, 1.5), (2.8, 1.2, 0.9), 28, 6),               # round to the heron
+        (500, (3.4, -2.3, 0.9), (2.85, 1.0, 0.75), 28, 3),               # strike
+        (540, (-0.4, -1.6, -0.45), (-1.2, 1.2, -0.75), 30, -3),        # dive to the glass: koi dart into the cave
+        (586, (-3.6, -1.4, 3.8), (-0.2, 1.1, 0.55), 32, -6),           # crane up left: winter again
+        (626, (-0.6, -2.6, 0.4), (0.0, 0.7, -0.45), 28, -1),           # front: koi slow and deep
+        (662, (1.2, -2.6, 2.8), (-0.2, 0.7, -0.1), 30, 3),               # high: pellets fall, no feeding
+        (700, (0.4, -1.8, 2.8), (0.0, 0.9, 0.1), 30, 0),               # spring
+        (740, (4.6, -4.2, 3.2), (0.0, 1.4, 0.6), 26, 6),               # wide orbit right
+        (776, (-1.8, -2.6, 0.6), (-0.6, 0.8, 0.2), 28, -4),            # low left: the leap
+        (806, (0.6, -3.6, 1.2), (0.0, 1.0, 0.7), 28, 0),
+        (870, (-1.5, -11.0, 6.0), (0.0, 2.5, 0.9), 30, 0),             # pull back: the whole neighbourhood
     ]
 
     @staticmethod
@@ -894,6 +1134,7 @@ class Scene(kp.Scene):
         return h00 * vs[i] + h10 * h * tan(i) + h01 * vs[i + 1] + h11 * h * tan(i + 1)
 
     def camera(self):
+        from mathutils import Quaternion
         scene = bpy.context.scene
         cd = bpy.data.cameras.new("Cam")
         cd.clip_start, cd.clip_end = 0.05, 500
@@ -901,16 +1142,27 @@ class Scene(kp.Scene):
         scene.collection.objects.link(cam)
         scene.camera = cam
         self.cam = cam
-        prev = None
         wp = self.WAYPOINTS
+        fr = range(-2, FRAMES + 4)
+        pos = {f: self.spline(wp, f, 1) for f in fr}
+        # banking: roll into the lateral acceleration (like a drone / crane operator leaning into the turn)
+        bank = {}
+        for f in range(0, FRAMES + 2):
+            acc = pos[f + 1] - 2 * pos[f] + pos[f - 1]
+            fwd = (self.spline(wp, f, 2) - pos[f]).normalized()
+            right = fwd.cross(Vector((0, 0, 1))).normalized()
+            bank[f] = max(-0.1, min(0.1, -acc.dot(right) * 28))
+        prev = None
         for f in range(1, FRAMES + 1):
-            loc = self.spline(wp, f, 1)
+            loc = pos[f].copy()
             tgt = self.spline(wp, f, 2)
             lens = self.spline(wp, f, 3).x
+            win = [bank[g] for g in range(max(0, f - 8), min(FRAMES + 1, f + 9))]
+            roll = math.radians(self.spline(wp, f, 4).x) + sum(win) / len(win)
             # gentle handheld float
-            loc += Vector((0.025 * math.sin(f / 23.0), 0.015 * math.sin(f / 31.0 + 1), 0.02 * math.sin(f / 19.0 + 2)))
-            tgt += Vector((0.012 * math.sin(f / 29.0 + 3), 0, 0.01 * math.sin(f / 17.0)))
-            q = (tgt - loc).to_track_quat("-Z", "Y")
+            loc += Vector((0.02 * math.sin(f / 23.0), 0.012 * math.sin(f / 31.0 + 1), 0.016 * math.sin(f / 19.0 + 2)))
+            tgt += Vector((0.01 * math.sin(f / 29.0 + 3), 0, 0.008 * math.sin(f / 17.0)))
+            q = (tgt - loc).to_track_quat("-Z", "Y") @ Quaternion((0, 0, 1), roll)
             rot = q.to_euler("XYZ", prev) if prev is not None else q.to_euler("XYZ")
             prev = rot
             key(cam, "location", f, tuple(loc), "LINEAR")

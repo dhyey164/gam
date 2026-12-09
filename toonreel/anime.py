@@ -352,3 +352,70 @@ def gradient_sky(world, top, horizon):
     L(bg.outputs[0], mx.inputs[2])
     L(mx.outputs[0], out.inputs["Surface"])
     return b, a
+
+
+def falling_water(name, base="#6cc8ec", light="#bfeefc", frames=900, speed=0.045, length=3.0):
+    """Readable anime waterfall ribbon (opaque, not a faint glass quad): a light-to-mid cyan body, white
+    streaks that scroll DOWN the ribbon (UV v = metres from the lip) so the flow direction reads at a glance,
+    darker cel edges instead of an ink hull, and a `reveal` socket (metres of ribbon shown from the lip)
+    so the water can visibly start flowing and stop.  returns (mat, reveal socket)."""
+    m = bpy.data.materials.new(name)
+    m.surface_render_method = "DITHERED"
+    nt = m.node_tree
+    nt.nodes.clear()
+    n, L = nt.nodes, nt.links.new
+    uv = n.new("ShaderNodeTexCoord")
+    sep = n.new("ShaderNodeSeparateXYZ")
+    L(uv.outputs["UV"], sep.inputs[0])
+    # streaks: noise stretched along v, scrolled with time
+    mp = n.new("ShaderNodeMapping")
+    L(uv.outputs["UV"], mp.inputs["Vector"])
+    mp.inputs["Scale"].default_value = (9.0, 1.6, 1.0)
+    loc = mp.inputs["Location"]
+    loc.default_value = (0, 0, 0)
+    loc.keyframe_insert("default_value", frame=1)
+    set_interp(loc, "default_value", 1, "LINEAR")
+    loc.default_value = (0, -speed * 1.6 * frames, 0)
+    loc.keyframe_insert("default_value", frame=frames)
+    set_interp(loc, "default_value", frames, "LINEAR")
+    nz = n.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 1.6
+    nz.inputs["Detail"].default_value = 1.0
+    L(mp.outputs[0], nz.inputs["Vector"])
+    st = n.new("ShaderNodeValToRGB")
+    st.color_ramp.interpolation = "CONSTANT"
+    st.color_ramp.elements[0].color = srgb(base)
+    st.color_ramp.elements[1].position = 0.5
+    st.color_ramp.elements[1].color = srgb(light)
+    e2 = st.color_ramp.elements.new(0.62)
+    e2.color = (1, 1, 1, 1)
+    L(nz.outputs["Fac"], st.inputs[0])
+    # darker cel band along both edges (u near 0 / 1)
+    ed = n.new("ShaderNodeMath")
+    ed.operation = "PINGPONG"
+    L(sep.outputs["X"], ed.inputs[0])
+    ed.inputs[1].default_value = 0.5
+    er = n.new("ShaderNodeMath")
+    er.operation = "LESS_THAN"
+    L(ed.outputs[0], er.inputs[0])
+    er.inputs[1].default_value = 0.07
+    mix = n.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    L(er.outputs[0], mix.inputs["Factor"])
+    L(st.outputs["Color"], mix.inputs["A"])
+    mix.inputs["B"].default_value = srgb("#2f86b8")
+    em = n.new("ShaderNodeEmission")
+    L(mix.outputs["Result"], em.inputs["Color"])
+    # reveal mask: shown where v <= reveal
+    rv = n.new("ShaderNodeMath")
+    rv.operation = "LESS_THAN"
+    L(sep.outputs["Y"], rv.inputs[0])
+    rv.inputs[1].default_value = length
+    tr = n.new("ShaderNodeBsdfTransparent")
+    ms = n.new("ShaderNodeMixShader")
+    L(rv.outputs[0], ms.inputs["Fac"])
+    L(tr.outputs[0], ms.inputs[1])
+    L(em.outputs[0], ms.inputs[2])
+    out = n.new("ShaderNodeOutputMaterial")
+    L(ms.outputs[0], out.inputs["Surface"])
+    return m, rv.inputs[1]

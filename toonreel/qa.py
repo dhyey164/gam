@@ -1,0 +1,397 @@
+"""Preflight QA for scripted Blender shorts.  Run BEFORE any full render; fix every FAIL.
+
+    .venv/bin/python -m toonreel.qa --scene scenes/koi_v3.py --audio out/koi3/mix.wav
+    .venv/bin/python -m toonreel.qa --frames out/koi3/frames50          # after a preview render
+
+Checks (each one exists because a viewer caught it in an earlier cut, see CLAUDE.md):
+  snaps      an object that is visible on two consecutive frames must not jump in size or position
+             (appearing from / vanishing to ~zero scale is allowed: that is a pop, not a snap)
+  zfight     no two same-facing faces of different objects may be coplanar and overlapping
+  camera     the camera never goes inside the ground / slab or too close to geometry
+  void       no downward frame ray may miss all geometry (seeing past the edge of the diorama)
+  collide    fish (and other movers) never intersect rocks, cave, liner, lilies or each other
+  audio      no clipping, peaks <= -1 dBFS, no clicks, no harsh high end, music well under the voice
+  frames     (post-render) frame-to-frame jumps far above the median are listed for a look
+"""
+import argparse
+import importlib.util
+import math
+import os
+import sys
+from collections import defaultdict
+
+FAILS = []
+
+
+def fail(kind, msg):
+    FAILS.append((kind, msg))
+    print(f"FAIL [{kind}] {msg}")
+
+
+def warn(kind, msg):
+    print(f"warn [{kind}] {msg}")
+
+
+# ------------------------------------------------------------------ scene checks (need bpy)
+def load_scene(path):
+    sys.argv = [path]
+    spec = importlib.util.spec_from_file_location("scene_mod", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(path)))
+    spec.loader.exec_module(mod)
+    import bpy
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    mod.setup_render(scene, fps=mod.FPS, samples=1)
+    scene.frame_start, scene.frame_end = 1, mod.FRAMES
+    s = mod.Scene()
+    s.build()
+    return mod, s
+
+
+def world_state(objs):
+    out = {}
+    for o in objs:
+        M = o.matrix_world
+        sc = M.to_scale()
+        out[o.name] = (M.translation.copy(), max(abs(sc.x), abs(sc.y), abs(sc.z)))
+    return out
+
+
+def check_snaps(mod, step=1, size_jump=0.22, allow=()):
+    import bpy
+    scene = bpy.context.scene
+    objs = [o for o in bpy.data.objects if o.type == "MESH" and o.animation_data or
+            (o.type == "MESH" and any(p.animation_data for p in _parents(o)))]
+    objs = [o for o in objs if not any(o.name.startswith(a) for a in allow)]
+    peak = defaultdict(float)
+    hist = {}
+    from mathutils import Vector
+    local_size = {o.name: (Vector(o.bound_box[6]) - Vector(o.bound_box[0])).length for o in objs}
+    for f in range(1, mod.FRAMES + 1, step):
+        scene.frame_set(f)
+        st = world_state(objs)
+        hist[f] = st
+        for k, (_, s) in st.items():
+            peak[k] = max(peak[k], s)
+    bad = defaultdict(list)
+    frames = sorted(hist)
+    hidden_at = {}
+    hidden_frames = defaultdict(list)
+    for f in frames:
+        for k, (_, sc) in hist[f].items():
+            if sc < 0.12 * (peak[k] or 1):
+                hidden_frames[k].append(f)
+    import bisect
+    for a, b in zip(frames, frames[1:]):
+        for k in hist[a]:
+            (p0, s0), (p1, s1) = hist[a][k], hist[b][k]
+            pk = peak[k] or 1
+            if s0 < 0.12 * pk:
+                hidden_at[k] = a
+            if s0 < 0.12 * pk or s1 < 0.12 * pk:
+                continue                       # appearing / vanishing pop
+            if b - hidden_at.get(k, -99) <= 10:
+                continue                       # still finishing its pop-in
+            hf = hidden_frames[k]
+            j = bisect.bisect_left(hf, b)
+            if j < len(hf) and hf[j] - b <= 8:
+                continue                       # on its way out (vanish)
+            if b > frames[-1] - 8 and s1 < s0:
+                continue                       # shrinking out in the last frames (no future frames to confirm)
+            rel = abs(s1 - s0) / max(s0, s1)
+            size = local_size[k] * max(s0, s1)            # world size this frame (not .dimensions: frame-dependent)
+            move = (p1 - p0).length
+            if rel > size_jump and local_size[k] * abs(s1 - s0) > 0.03:   # ignore sub-3 cm changes (droplets)
+                bad[k].append((b, f"scale x{s1 / s0:.2f}"))
+            elif move > max(0.35, 0.6 * size) * step:
+                bad[k].append((b, f"jumped {move:.2f} m"))
+    for k, ev in sorted(bad.items()):
+        fail("snaps", f"{k}: " + ", ".join(f"f{f} {m}" for f, m in ev[:4]) + (" ..." if len(ev) > 4 else ""))
+    print(f"snaps: {len(objs)} animated objects checked, {len(bad)} with snaps")
+
+
+def _parents(o):
+    p = o.parent
+    while p:
+        yield p
+        p = p.parent
+
+
+def check_zfight(mod, frames, tol=0.0025, min_area=4e-4):
+    import bpy
+    from mathutils import Vector
+    scene = bpy.context.scene
+    for f in frames:
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        buckets = defaultdict(list)
+        for o in bpy.data.objects:
+            if o.type != "MESH":
+                continue
+            sc = o.matrix_world.to_scale()
+            if min(abs(sc.x), abs(sc.y), abs(sc.z)) < 1e-3:
+                continue                       # hidden by scale
+            ev = o.evaluated_get(dg)
+            me = ev.to_mesh()
+            M = o.matrix_world
+            N = M.to_3x3().inverted_safe().transposed()
+            mats = [m.name if m else "" for m in o.data.materials]
+            for poly in me.polygons:
+                if mats and poly.material_index < len(mats) and mats[poly.material_index] == "Ink":
+                    continue
+                if poly.area * (abs(sc.x * sc.y * sc.z) ** (2 / 3)) < min_area:
+                    continue
+                n = (N @ poly.normal).normalized()
+                if n.z < -0.9:
+                    continue                   # downward faces sit on the ground: never seen
+                c = M @ poly.center
+                d = n.dot(c)
+                key = (round(n.x * 40), round(n.y * 40), round(n.z * 40))
+                vs = [M @ me.vertices[i].co for i in poly.vertices]
+                # in-plane basis aligned with the world (horizontal + "up the face"): a diagonal basis makes
+                # the bounding boxes of merely touching faces (stacked soil layers) overlap
+                t1 = n.cross(Vector((0, 0, 1))) if abs(n.z) < 0.9 else n.cross(Vector((0, 1, 0)))
+                t1.normalize()
+                t2 = n.cross(t1)
+                uv = [(v.dot(t1), v.dot(t2)) for v in vs]
+                lo = [min(u[j] for u in uv) for j in range(2)]
+                hi = [max(u[j] for u in uv) for j in range(2)]
+                mat = mats[poly.material_index] if mats and poly.material_index < len(mats) else ""
+                buckets[key].append((d, o.name, lo, hi, n, vs, mat))
+            ev.to_mesh_clear()
+        pairs = defaultdict(int)
+        for key, items in buckets.items():
+            items.sort(key=lambda t: t[0])
+            for i, (d, nm, lo, hi, n1, vs1, m1) in enumerate(items):
+                for d2, nm2, lo2, hi2, n2, vs2, m2 in items[i + 1:]:
+                    if d2 - d > tol:
+                        break
+                    if nm2 == nm or m1 == m2:
+                        continue               # same object, or same flat material: coplanar overlap is invisible
+                    ov = [min(hi[j], hi2[j]) - max(lo[j], lo2[j]) for j in range(2)]
+                    if min(ov) > 0.01 and max(abs(n1.dot(v) - d) for v in vs2) < 2 * tol:
+                        pairs[tuple(sorted((nm, nm2)))] += 1
+        for (a, b), n in sorted(pairs.items(), key=lambda t: -t[1])[:40]:
+            fail("zfight", f"f{f}: {a} / {b} ({n} coplanar face pairs)")
+        print(f"zfight f{f}: {len(pairs)} overlapping pairs")
+
+
+def check_camera(mod, s, ground_top=0.12, clearance=0.12):
+    import bpy
+    from mathutils import Vector
+    scene = bpy.context.scene
+    cam = scene.camera
+    boxes = []
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.dimensions.length < 30 and not o.name.startswith(("Cloud", "Hills", "Mountains")):
+            boxes.append(o)
+    hits = defaultdict(list)
+    for f in range(1, mod.FRAMES + 1, 2):
+        scene.frame_set(f)
+        p = cam.matrix_world.translation
+        if p.y > 0.0 and p.z < ground_top:
+            hits["inside ground"].append(f)
+        for o in boxes:
+            sc = o.matrix_world.to_scale()
+            if min(abs(sc.x), abs(sc.y), abs(sc.z)) < 1e-3:
+                continue
+            bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
+            lo = [min(v[j] for v in bb) - clearance for j in range(3)]
+            hi = [max(v[j] for v in bb) + clearance for j in range(3)]
+            if all(lo[j] < p[j] < hi[j] for j in range(3)) and o.dimensions.length < 8:
+                hits[o.name].append(f)
+    for k, fs in hits.items():
+        fail("camera", f"camera inside/too close to {k} on frames {fs[0]}..{fs[-1]} ({len(fs)} samples)")
+    print(f"camera: {len(hits)} problems")
+
+
+def check_void(mod, step=3, nx=5, ny=9, horizon=-0.04):
+    """the camera must never see past the edge of the world: a frame ray that points DOWN and hits nothing
+    is looking into the void under / in front of the cut-away diorama"""
+    import bpy
+    scene = bpy.context.scene
+    cam = scene.camera
+    bad = []
+    for f in range(1, mod.FRAMES + 1, step):
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        M = cam.matrix_world
+        fr = [M @ v for v in cam.data.view_frame(scene=scene)]   # tr, br, bl, tl
+        o = M.translation
+        miss = 0
+        for i in range(nx):
+            for j in range(ny):
+                u, v = i / (nx - 1), j / (ny - 1)
+                top = fr[3].lerp(fr[0], u)
+                bot = fr[2].lerp(fr[1], u)
+                d = (top.lerp(bot, v) - o).normalized()
+                if d.z > horizon:
+                    continue
+                hit = scene.ray_cast(dg, o, d, distance=2000)[0]
+                if not hit:
+                    miss += 1
+        if miss:
+            bad.append((f, miss))
+    if bad:
+        runs, cur = [], [bad[0]]
+        for b in bad[1:]:
+            if b[0] - cur[-1][0] <= step:
+                cur.append(b)
+            else:
+                runs.append(cur)
+                cur = [b]
+        runs.append(cur)
+        fail("void", f"camera sees the void on {len(bad)} sampled frames: " +
+             ", ".join(f"f{r[0][0]}-{r[-1][0]} (max {max(m for _, m in r)} rays)" for r in runs))
+    print(f"void: {len(bad)} bad frames (every {step})")
+
+
+def _world_bvh(o, dg):
+    from mathutils.bvhtree import BVHTree
+    ev = o.evaluated_get(dg)
+    me = ev.to_mesh()
+    M = o.matrix_world
+    mats = [m.name if m else "" for m in o.data.materials]
+    verts = [M @ v.co for v in me.vertices]
+    polys = [tuple(p.vertices) for p in me.polygons
+             if not (mats and p.material_index < len(mats) and mats[p.material_index] == "Ink")]
+    ev.to_mesh_clear()
+    return BVHTree.FromPolygons(verts, polys) if polys else None
+
+
+def check_collide(mod, movers=("PondKoi", "HeroKoi"), solids=("Stone", "CaveStone", "CaveRoof", "Liner", "FallRock",
+                                                                 "Pebbles", "Lily", "Heron"), step=2):
+    """moving characters must not pass through solid props or each other"""
+    import bpy
+    scene = bpy.context.scene
+    objs = [o for o in bpy.data.objects if o.type == "MESH"]
+    mv = [o for o in objs if o.name.startswith(movers) and "Bub" not in o.name]
+    so = [o for o in objs if o.name.startswith(solids)]
+    hits = defaultdict(list)
+    cache = {}
+
+    def visible(o):
+        sc = o.matrix_world.to_scale()
+        return min(abs(sc.x), abs(sc.y), abs(sc.z)) > 0.05
+
+    for f in range(1, mod.FRAMES + 1, step):
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        live = [o for o in mv if visible(o)]
+        if not live:
+            continue
+        trees = {}
+        for o in live:
+            t = _world_bvh(o, dg)
+            if t:
+                trees[o.name] = (o, t)
+        for o in so:
+            if not visible(o):
+                continue
+            k = (o.name, tuple(tuple(r) for r in o.matrix_world))
+            if k not in cache:
+                cache[k] = _world_bvh(o, dg)
+            st = cache[k]
+            if st is None:
+                continue
+            for nm, (_, t) in trees.items():
+                if t.overlap(st):
+                    hits[(_who(nm), o.name)].append(f)
+        names = sorted(trees)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                if _who(a) != _who(b) and trees[a][1].overlap(trees[b][1]):
+                    hits[(_who(a), _who(b))].append(f)
+    for (a, b), fs in sorted(hits.items()):
+        fail("collide", f"{a} intersects {b} on {len(fs)} sampled frames ({fs[0]}..{fs[-1]})")
+    print(f"collide: {len(mv)} mover parts vs {len(so)} solids, {len(hits)} intersecting pairs")
+
+
+def _who(name):
+    """PondKoi3Tail -> PondKoi3"""
+    import re
+    m = re.match(r"([A-Za-z]+Koi\d*)", name)
+    return m.group(1) if m else name
+
+
+# ------------------------------------------------------------------ audio
+def check_audio(path):
+    import wave
+
+    import numpy as np
+    w = wave.open(path)
+    sw, ch, sr, n = w.getsampwidth(), w.getnchannels(), w.getframerate(), w.getnframes()
+    x = np.frombuffer(w.readframes(n), np.int16 if sw == 2 else np.int32).reshape(-1, ch).astype(np.float64)
+    x /= 2 ** (8 * sw - 1)
+    m = x.mean(1)
+    pk = 20 * math.log10(max(1e-9, np.abs(x).max()))
+    if pk > -1.0:
+        fail("audio", f"peak {pk:.2f} dBFS (keep <= -1)")
+    dd = np.abs(np.diff(m))
+    rms = np.sqrt(np.convolve(m ** 2, np.ones(441) / 441, "same")) + 1e-4
+    clicks = np.where((dd > 0.06) & (dd / rms[1:] > 5))[0]
+    if len(clicks):
+        ts = sorted({float(round(i / sr, 2)) for i in clicks})
+        fail("audio", f"{len(clicks)} click samples at {ts[:12]} s")
+    spec = np.abs(np.fft.rfft(m * np.hanning(len(m))))
+    fr = np.fft.rfftfreq(len(m), 1 / sr)
+    spec = spec ** 2  # energy, not magnitude
+    hi = spec[fr > 6000].sum() / spec.sum()
+    if hi > 0.03:
+        fail("audio", f"harsh: {hi * 100:.1f}% of energy above 6 kHz (keep < 3%)")
+    print(f"audio: peak {pk:.2f} dBFS, {len(clicks)} clicks, {hi * 100:.1f}% > 6 kHz")
+
+
+# ------------------------------------------------------------------ rendered frames
+def check_frames(folder, ratio=4.0):
+    import glob
+
+    import numpy as np
+    from PIL import Image
+    fs = sorted(glob.glob(os.path.join(folder, "[0-9]*.png")))
+    prev, d = None, []
+    for f in fs:
+        a = np.asarray(Image.open(f).convert("L").resize((135, 240)), np.float32)
+        if prev is not None:
+            d.append(np.abs(a - prev).mean())
+        prev = a
+    d = np.array(d)
+    med = float(np.median(d)) or 1
+    for i in np.where(d > ratio * med)[0]:
+        warn("frames", f"big change into frame {os.path.basename(fs[i + 1])}: {d[i] / med:.1f}x median, look at it")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scene")
+    ap.add_argument("--audio")
+    ap.add_argument("--frames")
+    ap.add_argument("--zframes", default="")
+    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide")
+    a = ap.parse_args()
+    skip = set(a.skip.split(","))
+    if a.scene:
+        mod, s = load_scene(a.scene)
+        allow = getattr(mod, "QA_ALLOW_SNAP", ())
+        if "snaps" not in skip:
+            check_snaps(mod, allow=allow)
+        if "zfight" not in skip:
+            zf = [int(x) for x in a.zframes.split(",") if x] or getattr(mod, "QA_ZFRAMES", [1, mod.FRAMES])
+            check_zfight(mod, zf)
+        if "camera" not in skip:
+            check_camera(mod, s)
+        if "void" not in skip:
+            check_void(mod)
+        if "collide" not in skip:
+            check_collide(mod)
+    if a.audio:
+        check_audio(a.audio)
+    if a.frames:
+        check_frames(a.frames)
+    print(f"\n{len(FAILS)} FAIL(s)")
+    sys.exit(1 if FAILS else 0)
+
+
+if __name__ == "__main__":
+    main()

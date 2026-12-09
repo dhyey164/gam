@@ -63,5 +63,12 @@ def gable_house(mb_wall, mb_roof, mb_win, mb_door, x, y, w, d, h, facing=-1, see
 
 def roof_snow(mb, v, lift=0.06):
     """thin cap on a gable roof made by gable_house"""
-    vv = [(a, b, c + lift) for a, b, c in v]
+    # lift AND push out a little in x/y: lifting alone leaves the gable-end triangles coplanar with the roof's
+    # (z-fight).  Every vertex moves away from the roof centre by `out` on each horizontal axis it is offset on.
+    out = 0.035
+    cx, cy = sum(p[0] for p in v) / len(v), sum(p[1] for p in v) / len(v)
+
+    def push(d):
+        return out * (1 if d > 1e-3 else -1 if d < -1e-3 else 0)
+    vv = [(a + push(a - cx), b + push(b - cy), c + lift) for a, b, c in v]
     mb.poly(vv, [(0, 1, 5, 4), (2, 3, 4, 5), (0, 4, 3), (1, 2, 5), (0, 3, 2, 1)])
