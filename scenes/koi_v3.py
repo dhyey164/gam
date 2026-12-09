@@ -1089,10 +1089,10 @@ class Scene(kp.Scene):
     WAYPOINTS = [   # frame, camera position, look-at, lens, roll (deg)
         (1, (1.1, -0.85, -0.42), (0.1, 0.7, -0.5), 30, 0),             # at the glass: hero koi grows
         (48, (-0.9, -1.0, -0.28), (-0.1, 0.8, -0.45), 30, -3),         # slide left along the cut face
-        (82, (-3.0, -3.2, 1.6), (0.0, 1.0, -0.25), 26, -6),            # crane up + back: rewind
-        (106, (-3.4, -4.2, 3.8), (0.1, 1.1, -0.2), 28, -4),            # high over the empty lawn
-        (134, (1.6, -4.0, 4.0), (0.0, 1.1, -0.2), 28, 3),               # swing over to the right: stakes + string
-        (164, (4.4, -3.8, 2.6), (0.4, 0.9, -0.3), 26, 6),              # orbit right: dig, chunks fly to the mounds
+        (82, (-3.0, -3.2, 1.6), (0.0, 1.0, 0.15), 26, -6),            # crane up + back: rewind
+        (106, (-3.4, -4.2, 3.8), (0.1, 1.2, 0.4), 28, -4),            # high over the empty lawn
+        (134, (1.6, -4.0, 4.0), (0.0, 1.2, 0.35), 28, 3),               # swing over to the right: stakes + string
+        (164, (4.4, -3.8, 2.6), (0.4, 1.0, 0.3), 26, 6),              # orbit right: dig, chunks fly to the mounds
         (198, (2.5, -1.7, -0.2), (1.3, 0.5, -0.5), 28, 2),             # swoop down to the glass: 3 FT ruler
         (236, (0.2, -2.4, -0.35), (-0.6, 0.6, -0.45), 28, 0),          # cross-section: warm on top, cool below
         (264, (-1.6, -2.2, 0.1), (-0.6, 0.6, -0.4), 28, -3),
@@ -1101,8 +1101,8 @@ class Scene(kp.Scene):
         (372, (-1.2, -1.0, 3.0), (0.2, 1.6, 0.4), 30, -2),
         (402, (2.2, -1.3, 1.3), (0.2, 1.9, 0.4), 28, 4),               # low skim to the waterfall as it starts
         (432, (1.2, -2.6, 0.6), (0.3, 1.0, -0.2), 26, 2),              # pull back low: fall + O2 bubbles
-        (466, (4.6, -1.0, 1.5), (2.8, 1.2, 0.9), 28, 6),               # round to the heron
-        (500, (3.4, -2.3, 0.9), (2.85, 1.0, 0.75), 28, 3),               # strike
+        (466, (3.7, -2.7, 1.2), (2.9, 1.0, 0.8), 26, 4),          # side-on: heron faces -x               # round to the heron
+        (500, (2.7, -2.5, 0.75), (2.7, 0.9, 0.5), 28, 2),               # strike
         (540, (-0.4, -1.6, -0.45), (-1.2, 1.2, -0.75), 30, -3),        # dive to the glass: koi dart into the cave
         (586, (-3.6, -1.4, 3.8), (-0.2, 1.1, 0.55), 32, -6),           # crane up left: winter again
         (626, (-0.6, -2.6, 0.4), (0.0, 0.7, -0.45), 28, -1),           # front: koi slow and deep

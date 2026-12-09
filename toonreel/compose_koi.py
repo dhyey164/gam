@@ -176,6 +176,7 @@ def compose_frame(args):
     for lab in meta["labels"]:
         if lab["f0"] <= i <= lab["f1"]:
             ax, ay = lab["pos"][str(i)]
+            ay = min(ay, 0.66)                 # never sit on the caption line (y ~0.74)
             draw_label(over, lab["text"], ax, ay, (i - lab["f0"]) / 7, k)
     if "check" in meta and i >= meta["check"]:
         draw_check(over, (i - meta["check"]) / 8, k)
