@@ -13,7 +13,7 @@ from toonreel.toon import Toon, set_interp, srgb
 
 # texture kinds -> (builder, amplitude)
 TEX_AMP = {"paint": 0.10, "grass": 0.16, "soil": 0.22, "stone": 0.26, "wood": 0.2, "leaf": 0.2,
-           "scales": 0.1, "bark": 0.22, "none": 0.0}
+           "scales": 0.1, "bark": 0.22, "deeprock": 0.26, "none": 0.0}
 
 
 def anime_shadow(rgba, v=0.56):
@@ -159,8 +159,23 @@ class Anime(Toon):
 
         col = ramp.outputs["Color"]
         amp = TEX_AMP.get(tex, 0.1)
+        if tex == "deeprock":     # stone texture + darken with depth (world z)
+            geo = n.new("ShaderNodeNewGeometry")
+            sep = n.new("ShaderNodeSeparateXYZ")
+            L(geo.outputs["Position"], sep.inputs[0])
+            mr = n.new("ShaderNodeMapRange")
+            L(sep.outputs["Z"], mr.inputs["Value"])
+            mr.inputs["From Min"].default_value = -7.5
+            mr.inputs["From Max"].default_value = -2.6
+            mr.inputs["To Min"].default_value = 0.42
+            mr.inputs["To Max"].default_value = 1.0
+            sc = n.new("ShaderNodeVectorMath")
+            sc.operation = "SCALE"
+            L(col, sc.inputs[0])
+            L(mr.outputs[0], sc.inputs["Scale"])
+            col = sc.outputs[0]
         if amp > 0:
-            t = self._tex(n, L, tex)
+            t = self._tex(n, L, "stone" if tex == "deeprock" else tex)
             f = n.new("ShaderNodeMath")          # 1 + amp * (t - 0.5)
             f.operation = "MULTIPLY_ADD"
             L(t, f.inputs[0])

@@ -1,0 +1,91 @@
+"""Fish swim rig: whole-body S-bend (Simple Deform on every body part, shared origin),
+tail that follows the bent spine and wags, banking into turns, pitch from climb, and
+tail-beat frequency tied to speed (burst-and-glide)."""
+import math
+
+import bpy
+from mathutils import Vector
+
+from toonreel.toon import key, set_interp
+
+BEND_AT = 0.2      # bend origin, in body lengths ahead of the centre (head stays steadier than the tail)
+TAIL_X = -0.46     # tail pivot (matches toonreel.koi)
+
+
+def rig_bend(root, L):
+    org = bpy.data.objects.new(root.name + "BendOrigin", None)
+    bpy.context.scene.collection.objects.link(org)
+    org.parent = root
+    org.location = (BEND_AT * L, 0, 0)
+    parts = []
+    for ch in root.children:
+        if ch.type != "MESH":
+            continue
+        m = ch.modifiers.new("Bend", "SIMPLE_DEFORM")
+        m.deform_method = "BEND"
+        m.deform_axis = "Z"
+        m.origin = org
+        ch.modifiers.move(len(ch.modifiers) - 1, 0)
+        xs = [v.co.x for v in ch.data.vertices]
+        parts.append((ch, max(xs) - min(xs)))
+    return parts
+
+
+def _key_lin(obj, path, f, value):
+    key(obj, path, f, value, "LINEAR")
+
+
+def animate_fish(root, piv, L, f0, f1, pos_fn, vis_fn, speed_fn, seed=0, period=12.0, step=2, max_bank=0.4):
+    """pos_fn(f)->Vector, vis_fn(f)->scale tuple, speed_fn(f)->relative speed (1 = cruise)"""
+    parts = rig_bend(root, L)
+    fr = list(range(f0 - 3, f1 + 4))
+    P = {f: Vector(pos_fn(f)) for f in fr}
+    # heading from the path (unwrapped), smoothed
+    yaw, prev = {}, None
+    for f in fr[1:-1]:
+        d = P[f + 1] - P[f - 1]
+        if d.xy.length < 1e-5 and prev is not None:
+            a = prev
+        else:
+            a = math.atan2(d.y, d.x)
+            if prev is not None:
+                while a - prev > math.pi:
+                    a -= math.tau
+                while a - prev < -math.pi:
+                    a += math.tau
+        yaw[f] = prev = a
+    ks = [f for f in fr[1:-1]]
+    sy = {}
+    for f in ks:
+        win = [yaw[g] for g in range(f - 2, f + 3) if g in yaw]
+        sy[f] = sum(win) / len(win)
+    ph = (seed * 1.7) % math.tau
+    phase = {}
+    for f in range(f0, f1 + 1):
+        ph += math.tau / period * (0.45 + 0.75 * min(2.2, speed_fn(f)))
+        phase[f] = ph
+    x0 = TAIL_X * L - BEND_AT * L
+    for f in range(f0, f1 + 1, step) if (f1 - f0) % step == 0 else list(range(f0, f1 + 1, step)) + [f1]:
+        p = P[f]
+        d = P[f + 1] - P[f - 1]
+        hs = max(1e-5, d.xy.length)
+        pitch = max(-1.4, min(1.4, -math.atan2(d.z, hs)))
+        rate = (sy.get(f + 1, sy[f]) - sy.get(f - 1, sy[f])) / 2
+        roll = max(-max_bank, min(max_bank, -rate * 9))
+        spd = speed_fn(f)
+        amp = math.radians(22) * (0.55 + 0.35 * min(1.6, spd))
+        bend = 0.2 * (0.6 + 0.4 * min(1.5, spd)) * math.sin(phase[f] - 1.3) + max(-0.55, min(0.55, rate * 7))
+        k = bend / L
+        _key_lin(root, "location", f, tuple(p))
+        _key_lin(root, "rotation_euler", f, (roll, pitch, sy[f]))
+        _key_lin(root, "scale", f, tuple(vis_fn(f)))
+        for ob, ext in parts:
+            ob.modifiers["Bend"].angle = k * ext
+            ob.keyframe_insert('modifiers["Bend"].angle', frame=f)
+            set_interp(ob, 'modifiers["Bend"].angle', f, "LINEAR")
+        if abs(k) > 1e-6:
+            dx, dy = math.sin(x0 * k) / k, (1 - math.cos(x0 * k)) / k
+        else:
+            dx, dy = x0, 0.0
+        _key_lin(piv, "location", f, (BEND_AT * L + dx, dy, 0))
+        _key_lin(piv, "rotation_euler", f, (0, 0, x0 * k + amp * math.sin(phase[f])))

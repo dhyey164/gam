@@ -27,6 +27,8 @@ import koi_pilot as kp  # noqa: E402
 from koi_pilot import COL, HIDE, PR, WATER_Z, Yaw, anim, annulus, pop, smooth, vanish, wag  # noqa: E402
 from toonreel.anime import Anime, gradient_sky  # noqa: E402
 from toonreel.koi import make_koi  # noqa: E402
+from toonreel.props import gable_house, rock, roof_snow  # noqa: E402
+from toonreel.swim import animate_fish  # noqa: E402
 from toonreel.toon import MB, _finish, key, set_interp, setup_render, srgb  # noqa: E402
 
 FPS, FRAMES, VOFF = 30, 870, 0.4
@@ -49,7 +51,7 @@ WIN2 = (B_COLD, B_SPRING - 1)        # "when the water turns cold"
 WINTERS = (WIN1, WIN2)
 SNOW = "#f4f8fb"
 PD = 1.0                             # pond depth
-SX0, SX1, SY1, SZ0 = -5.0, 5.0, 7.2, -2.2   # slab extents (front face at y=0)
+SX0, SX1, SY1, SZ0 = -5.0, 5.0, 7.2, -9.0   # slab extents (front face at y=0)
 REW0, REW1 = B_BUILD, B_BUILD + 26   # rewind: finished pond -> empty lawn
 FILL0 = B_THREE + 12
 
@@ -120,12 +122,12 @@ class Scene(kp.Scene):
             self.t.outline(obj, k * 1.3)
         return obj
 
-    def put(self, mb, name, color, k=0.012, loc=(0, 0, 0), rot=(0, 0, 0), parent=None, mat=None, tex=None):
+    def put(self, mb, name, color, k=0.012, loc=(0, 0, 0), rot=(0, 0, 0), parent=None, mat=None, tex=None, sv=None):
         o = mb.obj(name)
         o.location, o.rotation_euler = loc, rot
         if parent:
             o.parent = parent
-        return self.mk(o, color, k, mat, tex=tex)
+        return self.mk(o, color, k, mat, sv=sv, tex=tex)
 
     # ---------------------------------------------------------------- appear/disappear helpers
     def rewind_then_pop(self, obj, f_gone, f_back, dur=7, sound=True):
@@ -169,19 +171,18 @@ class Scene(kp.Scene):
         so = bpy.data.objects.new("Sun", sun)
         scene.collection.objects.link(so)
         so.rotation_euler = (math.radians(48), 0, math.radians(-38))   # key light from front-left
-        # anime clouds: far back, plus a few drifting under the floating island
-        for i, (x, y, z, s) in enumerate(((-16, 46, 10, 2.6), (8, 52, 14, 3.0), (22, 44, 7, 2.2), (-28, 40, 4, 2.0),
-                                          (-4.2, -0.8, -3.0, 0.9), (3.9, -0.4, -3.3, 0.8), (0.3, 1.5, -3.6, 1.1),
-                                          (-6.8, 4, -2.8, 0.8), (6.8, 3, -2.9, 0.75))):
+        # anime cumulus far behind the neighbourhood
+        for i, (x, y, z, s) in enumerate(((-30, 150, 26, 7.0), (18, 170, 34, 8.5), (55, 150, 20, 6.0), (-70, 160, 16, 6.5),
+                                          (-5, 190, 44, 9.0), (90, 185, 38, 8.0), (-100, 190, 30, 8.0))):
             mb = MB()
             r = random.Random(100 + i)
             for _ in range(7):
                 mb.sphere((r.uniform(-1.4, 1.4), r.uniform(-0.3, 0.3), r.uniform(-0.1, 0.5)), r.uniform(0.6, 1.0),
                           scale=(1.25, 0.8, 0.85), segs=14, rings=8)
-            c = self.put(mb, f"Cloud{i}", "#ffffff", 0.016 / s, loc=(x, y, z), tex="none")
+            c = self.put(mb, f"Cloud{i}", "#ffffff", 0.03 / s, loc=(x, y, z), tex="none")
             c.scale = (s, s, s)
             c.visible_shadow = False
-            anim(c, 1, FRAMES, lambda f, x=x, y=y, z=z, i=i: ((x + 0.0025 * f * (1 if i % 2 else -1), y, z), None, None), 30)
+            anim(c, 1, FRAMES, lambda f, x=x, y=y, z=z, i=i: ((x + 0.006 * f * (1 if i % 2 else -1), y, z), None, None), 30)
 
     def snowfall(self, name, f0, f1, n=70):
         for i in range(n):
@@ -209,16 +210,20 @@ class Scene(kp.Scene):
         self.mk(prism("Topsoil", lawn, -0.3, -0.06), "#6b4a2b", 0.014)
         self.mk(prism("Subsoil", lawn, -PD, -0.3), "#8b5e3c", 0.014)
         self.mk(prism("Clay", rect, -1.6, -PD), "#a9734a", 0.014)
-        self.mk(prism("Bedrock", rect, SZ0, -1.6), "#7d7368", 0.016, tex="stone")
+        self.mk(prism("Gravel", rect, -2.6, -1.6), "#a8906c", 0.016, tex="soil")
+        self.mk(prism("Bedrock", rect, SZ0, -2.6), "#77736f", 0.016, tex="deeprock")
         # stones + roots on the cut face
         rocks = MB()
-        for _ in range(46):
-            x = rnd.uniform(SX0 + 0.2, SX1 - 0.2)
-            z = rnd.uniform(SZ0 + 0.1, -0.12)
+        for j in range(260):
+            x = rnd.uniform(-14, 14)
+            z = -0.15 - 6.5 * rnd.random() ** 1.6
             if abs(x) < PR[0] + 0.15 and z > -PD - 0.1:
                 continue
-            rocks.sphere((x, -0.01, z), rnd.uniform(0.05, 0.14), scale=(1.4, 0.25, 0.9), segs=8, rings=5)
-        self.put(rocks, "FaceRocks", "#9a8f80", 0.006, tex="stone")
+            big = rnd.random() < (0.3 if z < -2.6 else 0.1)
+            r = rnd.uniform(0.18, 0.45) if big else rnd.uniform(0.035, 0.13)
+            rock(rocks, (x, -0.01, z), r, scale=(rnd.uniform(0.9, 1.7), 0.28, rnd.uniform(0.6, 1.1)), seed=500 + j,
+                 axis_rot=(0, rnd.uniform(0, math.tau), 0), subdiv=1 if r < 0.08 else 2)
+        self.put(rocks, "FaceRocks", "#a19684", 0.005, tex="deeprock")
         roots = MB()
         for _ in range(9):
             x = rnd.choice((-1, 1)) * rnd.uniform(PR[0] + 0.3, 4.6)
@@ -278,6 +283,124 @@ class Scene(kp.Scene):
         self.seasonal(cap, True)
         return crown
 
+    # ================================================================ the neighbourhood around the yard
+    def ground(self, name, x0, x1, y0, y1):
+        rect = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        self.mk(prism(name + "Turf", rect, -0.06, 0.06), COL["grass"], 0.014, tex="grass")
+        self.mk(prism(name + "Top", rect, -0.3, -0.06), "#6b4a2b", 0.014, tex="soil")
+        self.mk(prism(name + "Sub", rect, -PD, -0.3), "#8b5e3c", 0.014, tex="soil")
+        self.mk(prism(name + "Clay", rect, -1.6, -PD), "#a9734a", 0.014, tex="soil")
+        self.mk(prism(name + "Gravel", rect, -2.6, -1.6), "#a8906c", 0.016, tex="soil")
+        self.mk(prism(name + "Rock", rect, SZ0, -2.6), "#77736f", 0.016, tex="deeprock")
+        sn = prism(name + "Snow", rect, 0.06, 0.1)
+        self.mk(sn, SNOW, 0.0, tex="none")
+        self.seasonal(sn, True)
+
+    def neighborhood(self):
+        self.ground("GL", -90, SX0, 0, 200)
+        self.ground("GR", SX1, 90, 0, 200)
+        self.ground("GB", SX0, SX1, SY1, 200)
+        # side fences of our yard
+        fe = MB()
+        for sx in (SX0 + 0.05, SX1 - 0.05):
+            for i in range(26):
+                y = 0.15 + i * 0.25
+                fe.span(sx - 0.03, sx + 0.03, y - 0.1, y + 0.1, 0.06, 1.45 + 0.05 * (i % 2))
+            fe.span(sx - 0.06, sx - 0.03, 0.1, 6.6, 0.35, 0.45).span(sx - 0.06, sx - 0.03, 0.1, 6.6, 1.1, 1.2)
+        self.put(fe, "SideFence", COL["fence"], 0.012, tex="wood")
+        # houses: backs to our fence, a street, a row facing it, more rows going back
+        walls, roofs, wins, doors, snow = {}, {}, MB(), MB(), MB()
+        wall_c = ["#f3e3c3", "#cfe3f0", "#f6d0c4", "#e8e0d0", "#d8ecd0", "#f0d9a8"]
+        roof_c = ["#c8553d", "#3e6e9e", "#5a5f73", "#8e4f3a", "#2f7a6a", "#a8463a"]
+        hr = random.Random(77)
+        rows = [(12.8, 1, (-26, -18.5, -11, -3.2, 4.6, 12.2, 19.8, 27.5)),
+                (28.0, -1, (-30, -22, -14, -6, 2, 10, 18, 26, 34)),
+                (41.0, 1, (-34, -25, -16, -7, 2, 11, 20, 29, 38)),
+                (56.0, -1, (-40, -30, -20, -10, 0, 10, 20, 30, 40))]
+        sides = [(-17.5, 3.6, -1), (18.0, 3.8, -1)]
+        specs = []
+        for y, facing, xs in rows:
+            for x in xs:
+                specs.append((x + hr.uniform(-0.8, 0.8), y + hr.uniform(-0.6, 0.6), facing))
+        specs += sides
+        for i, (x, y, facing) in enumerate(specs):
+            w, d = hr.uniform(4.6, 6.2), hr.uniform(4.0, 5.0)
+            h = hr.choice((2.4, 3.3, 3.5))
+            wc, rc = hr.choice(wall_c), hr.choice(roof_c)
+            walls.setdefault(wc, MB())
+            roofs.setdefault(rc, MB())
+            v = gable_house(walls[wc], roofs[rc], wins, doors, x, y, w, d, h, facing=facing, seed=i)
+            roof_snow(snow, v)
+        for c, mb in walls.items():
+            self.put(mb, f"Walls{c}", c, 0.03)
+        for c, mb in roofs.items():
+            self.put(mb, f"Roofs{c}", c, 0.03, tex="wood")
+        self.put(wins, "Windows", "#9fd3ee", 0.012, tex="none")
+        self.put(doors, "Doors", "#7a4f35", 0.012, tex="wood")
+        self.seasonal(self.put(snow, "RoofSnow", SNOW, 0.02, tex="none"), True)
+        # back fences between the rows of yards + the street
+        bf = MB()
+        for x in range(-40, 41):
+            bf.span(x - 0.06, x + 0.06, 17.4, 17.46, 0.06, 1.2)
+        bf.span(-40, 40, 17.38, 17.4, 0.4, 0.5)
+        self.put(bf, "BackFences", "#d9c4a4", 0.02, tex="wood")
+        road = MB().span(-90, 90, 20.0, 25.0, 0.06, 0.1)
+        self.put(road, "Road", "#5b6068", 0.0, tex="soil")
+        walk = MB().span(-90, 90, 19.0, 20.0, 0.06, 0.12).span(-90, 90, 25.0, 26.0, 0.06, 0.12)
+        self.put(walk, "Sidewalks", "#d9d4c8", 0.0, tex="stone")
+        dash = MB()
+        for x in range(-88, 90, 4):
+            dash.span(x, x + 2, 22.42, 22.58, 0.1, 0.11)
+        self.put(dash, "RoadDash", "#f4f0e0", 0.0, tex="none")
+        # power poles along the street
+        pole = MB()
+        for x in range(-36, 40, 12):
+            pole.cyl((x, 19.4, 3.0), 0.09, 6.0, segs=8).span(x - 0.8, x + 0.8, 19.35, 19.45, 5.4, 5.5)
+        for zz in (5.48, 5.2):
+            pole.span(-36, 36, 19.38, 19.42, zz, zz + 0.02)
+        self.put(pole, "Poles", "#6b5a4a", 0.02, tex="wood")
+        # lots of trees between the houses
+        tr = random.Random(5)
+        for i in range(34):
+            row = tr.choice((9.4, 16.0, 16.0, 33.0, 34.5, 48.0, 62.0))
+            x = tr.uniform(-38, 38)
+            if row < 17 and abs(x) < 6:
+                continue
+            self.tree(f"NT{i}", x, row + tr.uniform(-1, 1), tr.uniform(3.6, 5.6))
+        for i, (x, y) in enumerate(((-9.5, 2.4), (-12.5, 5.5), (9.0, 2.0), (12.0, 5.8), (-21, 4.5), (22, 3.5))):
+            self.tree(f"ST{i}", x, y, tr.uniform(3.0, 4.2))
+        # neighbours' yards: a shed, raised beds, a trampoline-ish round thing, a small doghouse
+        shed_w, shed_r = MB(), MB()
+        gable_house(shed_w, shed_r, MB(), MB(), -8.2, 4.8, 2.2, 1.8, 1.7, facing=-1, seed=99, roof_h=0.6, overhang=0.12)
+        self.put(shed_w, "Shed", "#b9d4c8", 0.015, tex="wood")
+        self.put(shed_r, "ShedRoof", "#5a5f73", 0.015)
+        beds = MB()
+        for k in range(3):
+            beds.span(7.0 + k * 1.3, 8.0 + k * 1.3, 3.8, 5.6, 0.06, 0.4)
+        self.put(beds, "Beds", "#a87a52", 0.012, tex="wood")
+        veg = MB()
+        for k in range(3):
+            for j in range(4):
+                veg.sphere((7.5 + k * 1.3, 4.0 + j * 0.45, 0.48), 0.18, segs=10, rings=6)
+        self.seasonal(self.put(veg, "Veg", "#5aa64a", 0.008, tex="leaf"), False)
+        hedge = MB()
+        for x in range(-30, 31, 2):
+            if abs(x) > 6:
+                hedge.sphere((x, 0.7, 0.45), 0.9, scale=(1.3, 0.7, 0.6), segs=12, rings=7)
+        self.put(hedge, "FrontHedges", COL["leaf2"], 0.03, tex="leaf")
+        # rolling hills + far mountains close the horizon
+        hills = MB()
+        hh = random.Random(8)
+        for k in range(16):
+            hills.sphere((hh.uniform(-160, 160), hh.uniform(75, 110), -6), hh.uniform(18, 32), scale=(1.8, 1.0, 0.55),
+                         segs=24, rings=12)
+        self.put(hills, "Hills", "#7fbf6a", 0.12, tex="grass", sv=0.7)
+        far = MB()
+        for k in range(10):
+            far.cyl((hh.uniform(-260, 260), hh.uniform(200, 240), 14), hh.uniform(40, 70), 40, segs=7, r2=hh.uniform(2, 8),
+                    smooth=False)
+        self.put(far, "Mountains", "#9db8d6", 0.0, tex="none", sv=0.82)
+
     # ================================================================ the pond
     def pond(self):
         X, Y = PR
@@ -305,10 +428,10 @@ class Scene(kp.Scene):
         for o in liner:
             self.mk(o, COL["liner"], 0.008)
         peb = MB()
-        for _ in range(70):
+        for _ in range(80):
             a, rr = rnd.uniform(0.05, math.pi - 0.05), rnd.uniform(0.05, 0.92)
-            peb.sphere((X * rr * math.cos(a), Y * rr * math.sin(a), -PD + 0.05), rnd.uniform(0.04, 0.08),
-                       scale=(1.2, 1, 0.5), segs=8, rings=5)
+            rock(peb, (X * rr * math.cos(a), Y * rr * math.sin(a), -PD + 0.05), rnd.uniform(0.025, 0.1),
+                 scale=(rnd.uniform(1.0, 1.6), rnd.uniform(0.8, 1.1), rnd.uniform(0.45, 0.7)), seed=900 + _, subdiv=1)
         pebbles = self.put(peb, "Pebbles", "#8c8a7a", 0.004, tex="stone")
         reeds = MB()
         for _ in range(16):
@@ -322,11 +445,13 @@ class Scene(kp.Scene):
             self.rewind_then_pop(o, REW0 + 12 - 2 * i, B_DIG + 26 + 2 * i, 6, sound=(i == 0))
         # stones on the rim (back half only)
         self.stones = []
-        for i in range(17):
-            a = 0.1 + (math.pi - 0.2) * i / 16 + rnd.uniform(-0.04, 0.04)
-            sc = rnd.uniform(0.2, 0.3)
-            st = self.put(MB().sphere((0, 0, 0), 1.0, scale=(1.25, 1.0, 0.55), segs=12, rings=7), f"Stone{i}",
-                          rnd.choice(COL["stone"]), 0.012, loc=(X * 1.04 * math.cos(a), Y * 1.04 * math.sin(a), 0.07),
+        for i in range(19):
+            a = 0.1 + (math.pi - 0.2) * i / 18 + rnd.uniform(-0.04, 0.04)
+            sc = rnd.uniform(0.15, 0.36)
+            shape = (rnd.uniform(1.0, 1.55), rnd.uniform(0.75, 1.1), rnd.uniform(0.42, 0.75))
+            st = self.put(rock(MB(), (0, 0, 0), 1.0, scale=shape, seed=700 + i, yaw=rnd.uniform(-0.6, 0.6)), f"Stone{i}",
+                          rnd.choice(COL["stone"]), 0.012 / sc * 0.25,
+                          loc=(X * (1.02 + 0.12 * sc) * math.cos(a), Y * (1.02 + 0.12 * sc) * math.sin(a), 0.03 + 0.2 * sc),
                           rot=(0, 0, a), tex="stone")
             st.scale = (sc, sc, sc)
             self.rewind_then_pop(st, REW0 + 2 + i // 3, FILL0 + 2 + i, 6, sound=(i % 4 == 0))
@@ -420,20 +545,20 @@ class Scene(kp.Scene):
     # ================================================================ hero koi grows (opening)
     def hero(self):
         self.tex = "scales"
-        k, piv = make_koi(self, self.t, "HeroKoi", length=0.6, pattern="kohaku", seed=31)
+        L = 0.6
+        k, piv = make_koi(self, self.t, "HeroKoi", length=L, pattern="kohaku", seed=31)
         self.tex = "paint"
-        yaw = Yaw()
 
-        def fn(f):
-            s = 0.6 + 0.75 * smooth((f - 18) / 52)
-            th = math.pi * 0.15 + math.tau * f / 160
-            p = Vector((0.9 * math.cos(th), 0.75 + 0.35 * math.sin(th), -0.48 + 0.04 * math.sin(f / 9)))
-            v = Vector((-0.9 * math.sin(th), 0.35 * math.cos(th)))
-            sc = (s, s, s) if f < REW0 + 2 else HIDE
-            return p, (0, 0, yaw(math.atan2(v.y, v.x))), sc
+        def pos(f):
+            th = math.pi * 0.15 + math.tau * f / 170 + 0.25 * math.sin(f / 31)
+            r = 1 + 0.12 * math.sin(2 * th + 0.7)
+            return Vector((0.95 * r * math.cos(th), 0.78 + 0.33 * r * math.sin(th), -0.5 + 0.06 * math.sin(f / 23)))
 
-        anim(k, 1, REW0 + 3, fn, 2)
-        wag(piv, 1, REW0 + 2, 10, 22, 31)
+        def vis(f):
+            sc = 0.6 + 0.75 * smooth((f - 18) / 52)
+            return (sc,) * 3 if f < REW0 + 2 else HIDE
+
+        animate_fish(k, piv, L, 1, REW0 + 4, pos, vis, lambda f: 1.0 + 0.5 * max(0, math.sin(f / 13)) ** 2, seed=3)
         EVENTS.append((REW0, "rewind"))
         for i in range(16):
             p0 = Vector((rnd.uniform(-1.6, 1.6), rnd.uniform(0.3, 1.4), -PD + 0.1))
@@ -506,7 +631,8 @@ class Scene(kp.Scene):
         base = Vector((0.2, PR[1] * 1.12, 0.06))
         for i, (dx, dy, z, r) in enumerate(((-0.45, 0.15, 0.2, 0.42), (0.45, 0.2, 0.2, 0.4), (0.0, 0.35, 0.25, 0.45),
                                              (-0.3, 0.35, 0.55, 0.32), (0.32, 0.4, 0.55, 0.3), (0.0, 0.5, 0.82, 0.3))):
-            rk = self.put(MB().sphere((0, 0, 0), r, scale=(1.2, 1.0, 0.7), segs=12, rings=8), f"FallRock{i}",
+            rk = self.put(rock(MB(), (0, 0, 0), r, scale=(rnd.uniform(1.0, 1.4), rnd.uniform(0.85, 1.1), rnd.uniform(0.6, 0.85)),
+                               seed=800 + i), f"FallRock{i}",
                           rnd.choice(COL["stone"]), 0.014, loc=base + Vector((dx, dy, z)), tex="stone")
             pop(rk, f0 + 2 * i, 7, sound=(i % 2 == 0))
         spill = MB().poly([(-0.18, 0.1, 0.95), (0.18, 0.1, 0.95), (0.22, -0.4, WATER_Z - 0.08),
@@ -542,77 +668,89 @@ class Scene(kp.Scene):
         LABELS.append(("OXYGEN", Vector((0.75, -0.02, -0.5)), B_OXY + 2, B_HERON - 1))
 
     def koi(self):
-        specs = [("kohaku", 0.58, 1.85, 0.5, 0.85, 190, 1, 0.0, -0.3), ("ogon", 0.5, 1.4, 0.4, 0.8, 160, -1, 2.0, -0.42),
-                 ("showa", 0.5, 1.7, 0.55, 0.95, 230, 1, 3.6, -0.55), ("sanke", 0.46, 1.1, 0.35, 0.7, 140, -1, 4.8, -0.36),
-                 ("kohaku", 0.42, 1.5, 0.45, 0.9, 175, 1, 1.1, -0.66)]
+        """5 koi wander the half pond on meandering loops (burst-and-glide, banking, body bend),
+        slow and deep in winter, scatter from the heron, dart into the cave, and one leaps at the end"""
+        specs = [("kohaku", 0.58, 1.8, 0.48, 0.86, 200, 1, 0.0, -0.3), ("ogon", 0.5, 1.4, 0.4, 0.82, 170, -1, 2.0, -0.42),
+                 ("showa", 0.5, 1.65, 0.52, 0.95, 240, 1, 3.6, -0.55), ("sanke", 0.46, 1.1, 0.36, 0.72, 150, -1, 4.8, -0.36),
+                 ("kohaku", 0.42, 1.5, 0.44, 0.9, 185, 1, 1.1, -0.66)]
         cave = Vector((-1.2, 1.25, -0.78))
         land = FILL0 + 8
+        j0 = B_OUT - 14
+
+        def winter_w(f):
+            w = 0.0
+            for a, b in WINTERS:
+                w = max(w, smooth(min(f - a + 10, b - f + 10) / 20))
+            return w
+
         for i, (pat, L, A, B, cy, per, dirn, th0, z) in enumerate(specs):
             self.tex = "scales"
             k, piv = make_koi(self, self.t, f"PondKoi{i}", length=L, pattern=pat, seed=40 + i)
             self.tex = "paint"
-            yaw = Yaw()
-            st = {"th": th0, "f": None, "dart": None}
+            r = random.Random(60 + i)
+            ph1, ph2, ph3, burst = r.uniform(0, 6), r.uniform(0, 6), r.uniform(0, 6), r.uniform(45, 75)
             dart0 = B_CAVE + 6 + 3 * i
             drop_f = land + 3 * i
 
-            def speed(f):
-                if is_winter(f):
-                    return 0.28
-                if B_HERON + 12 <= f < B_CAVE:
-                    return 2.2
-                return 1.0
+            def path(th, f, ww, A=A, B=B, cy=cy, z=z, ph1=ph1, ph2=ph2, ph3=ph3, i=i):
+                rr = (1 + 0.14 * math.sin(2 * th + ph1) + 0.07 * math.sin(3 * th + ph2)) * (1 - 0.3 * ww)
+                x = A * rr * math.cos(th) + 0.18 * math.sin(f / 57 + ph3)
+                y = cy + B * rr * math.sin(th)
+                zz = (z + (-0.8 - z) * ww) + 0.07 * math.sin(f / 37 + ph2) + 0.03 * math.sin(th * 3 + ph1)
+                y = max(0.28 + L * 0.2, y)
+                q = (x / (PR[0] - 0.3)) ** 2 + (y / (PR[1] - 0.25)) ** 2
+                if q > 1:
+                    x, y = x / math.sqrt(q), max(0.3, y / math.sqrt(q))
+                return Vector((x, y, zz))
 
-            def fn(f, A=A, B=B, cy=cy, per=per, dirn=dirn, z=z, st=st, yaw=yaw, dart0=dart0, i=i, drop_f=drop_f):
-                if st["f"] is not None:
-                    st["th"] += dirn * math.tau / per * speed(f) * (f - st["f"])
-                st["f"] = f
-                th = st["th"]
-                w = is_winter(f)
-                zz = -0.78 if w else z
-                aa, bb = (A * 0.7, B * 0.7) if w else (A, B)
-                p = Vector((aa * math.cos(th), cy + bb * math.sin(th), zz + 0.02 * math.sin(f / 9 + i)))
-                v = dirn * Vector((-aa * math.sin(th), bb * math.cos(th)))
-                a = yaw(math.atan2(v.y, v.x))
+            def speed(f, burst=burst, ph1=ph1):
+                s_ = 1.0 + 0.55 * max(0.0, math.sin(math.tau * f / burst + ph1)) ** 3 - 0.15
+                if B_HERON + 12 <= f < B_CAVE + 6:
+                    s_ *= 2.3          # spooked by the heron
+                return s_ * (1 - 0.72 * winter_w(f))
+
+            P, V, S = {}, {}, {}
+            th, st = th0, {}
+            for f in range(FILL0 - 6, FRAMES + 6):
+                th += dirn * math.tau / per * speed(f)
+                ww = winter_w(f)
+                p = path(th, f, ww)
+                vis = (1, 1, 1)
                 if f < drop_f:
-                    return p + Vector((0, 0, 2.0)), (0, 0, a), HIDE
-                if f < drop_f + 8:                        # drop in from above
-                    t = (f - drop_f) / 8
-                    return p + Vector((0, 0, 2.0 * (1 - t * t))), (0, -1.2 * (1 - t), a), (1, 1, 1)
-                if dart0 <= f < B_COLD:
+                    p, vis = p + Vector((0, 0, 2.0)), HIDE
+                elif f < drop_f + 9:
+                    t = (f - drop_f) / 9
+                    p = p + Vector((0, 0, 2.0 * (1 - t) ** 2))
+                elif dart0 <= f < B_COLD:
                     t = (f - dart0) / 14
-                    if st["dart"] is None:
-                        st["dart"] = p.copy()
+                    st.setdefault("dart", p.copy())
                     if t >= 1:
-                        return cave, (0, 0, a), HIDE
-                    d = cave - st["dart"]
-                    a = yaw(math.atan2(d.y, d.x))
-                    return st["dart"].lerp(cave, smooth(t)), (0, 0, a), (1 - 0.6 * t,) * 3
-                if i == 0 and B_KOI - 8 <= f <= B_OUT + 15:   # the leap
-                    j0 = B_OUT - 14
-                    start = Vector((-0.9, 0.62, -0.3))
-                    end = Vector((A * math.cos(-1.2), cy + B * math.sin(-1.2), -0.3))
+                        p, vis = cave.copy(), HIDE
+                    else:
+                        p, vis = st["dart"].lerp(cave, smooth(t)), (1 - 0.6 * t,) * 3
+                elif B_COLD <= f < B_COLD + 22:       # come back out of the cave
+                    t = smooth((f - B_COLD) / 22)
+                    p, vis = cave.lerp(p, t), (0.4 + 0.6 * t,) * 3
+                if i == 0 and B_KOI - 10 <= f <= j0 + 26:
+                    start = Vector((-0.95, 0.62, -0.34))
                     if f < j0:
-                        t = smooth((f - (B_KOI - 8)) / (j0 - B_KOI + 8))
+                        t = smooth((f - (B_KOI - 10)) / (j0 - B_KOI + 10))
                         st.setdefault("pre", p.copy())
-                        p = st["pre"].lerp(start, t)
-                        d = start - st["pre"]
-                        a = yaw(math.atan2(d.y, d.x)) if t < 0.9 else yaw(-0.16)
-                        return p, (0, 0, a), (1, 1, 1)
-                    t = min(1.0, (f - j0) / 26)
-                    p = start.lerp(end, t) + Vector((0, 0, 1.4 * 4 * t * (1 - t)))
-                    pitch = -math.atan2(1.4 * 4 * (1 - 2 * t), 1.6)
-                    if t >= 1:
-                        st["th"] = -1.2
-                    return p, (0, pitch, yaw(-0.16)), (1, 1, 1)
-                return p, (0, 0, a), (1, 1, 1)
-
-            anim(k, FILL0 - 2, FRAMES, fn, 2)
-            wag(piv, FILL0, FRAMES, 11 + i, 20, 50 + i)
-            EVENTS.append((drop_f + 8, "splash"))
-        j0 = B_OUT - 14
-        self.splash(Vector((-0.9, 0.62, WATER_Z + 0.01)), j0 + 3, 10)
-        self.splash(Vector((1.85 * math.cos(-1.2), 0.85 + 0.5 * math.sin(-1.2), WATER_Z + 0.01)), j0 + 26, 11)
+                        p = st["pre"].lerp(start, t) + Vector((0, 0, -0.12 * math.sin(math.pi * t)))
+                    else:
+                        st.setdefault("end", path(-1.2, j0 + 26, 0))
+                        t = (f - j0) / 26
+                        p = start.lerp(st["end"], t) + Vector((0, 0, 1.4 * 4 * t * (1 - t)))
+                        if f == j0 + 26:
+                            th = -1.2
+                P[f], V[f], S[f] = p, vis, speed(f)
+            if i == 0:
+                self.leap_end = st["end"]
+            animate_fish(k, piv, L, FILL0 - 2, FRAMES, P.__getitem__, V.__getitem__, S.__getitem__, seed=i)
+            EVENTS.append((drop_f + 9, "splash"))
+        self.splash(Vector((-0.95, 0.62, WATER_Z + 0.01)), j0 + 3, 10)
+        e = self.leap_end
+        self.splash(Vector((e.x, e.y, WATER_Z + 0.01)), j0 + 26, 11)
 
     def heron(self):
         root = self.empty("Heron", (3.2, 1.1, 0.06))
@@ -686,10 +824,10 @@ class Scene(kp.Scene):
                  parent=root, tex="none")
         for i in range(7):
             a = math.pi * i / 6
-            self.put(MB().sphere((0, 0, 0), 0.15, scale=(1.2, 1, 0.9), segs=10, rings=6), f"CaveStone{i}",
+            self.put(rock(MB(), (0, 0, 0), rnd.uniform(0.12, 0.19), scale=(1.2, 1, 0.9), seed=850 + i), f"CaveStone{i}",
                      rnd.choice(COL["stone"]), 0.008, loc=(0.42 * math.cos(a), -0.14, 0.42 * math.sin(a)), parent=root,
                      tex="stone")
-        self.put(MB().sphere((0, 0.15, 0.3), 0.42, scale=(1.3, 1.0, 0.5), segs=12, rings=7), "CaveRoof", "#8a9096", 0.01,
+        self.put(rock(MB(), (0, 0.15, 0.3), 0.42, scale=(1.35, 1.0, 0.5), seed=870, tilt=0.05), "CaveRoof", "#8a9096", 0.01,
                  parent=root, tex="stone")
         pop(root, B_CAVE - 2, 8)
         LABELS.append(("CAVE", c + Vector((-0.1, -1.3, 0.45)), B_CAVE + 4, B_COLD - 1))
@@ -718,22 +856,22 @@ class Scene(kp.Scene):
     WAYPOINTS = [   # frame, camera position, look-at, lens
         (1, (0.4, -0.85, -0.42), (0.0, 0.7, -0.5), 30),
         (60, (-0.25, -1.2, -0.32), (0.0, 0.75, -0.45), 30),
-        (100, (-1.6, -7.6, 3.9), (0.0, 1.6, -0.2), 28),
-        (141, (-0.9, -8.3, 4.3), (0.0, 1.5, -0.3), 28),
-        (190, (1.3, -6.8, 1.5), (0.0, 0.7, -0.6), 30),
-        (240, (0.6, -4.7, 0.2), (0.0, 0.6, -0.55), 30),
-        (300, (-0.8, -5.0, 0.6), (0.0, 0.5, -0.5), 30),
-        (345, (-2.3, -5.2, 3.6), (0.0, 1.0, -0.1), 28),
-        (405, (-0.9, -3.2, 2.0), (0.1, 1.6, 0.0), 28),
-        (460, (1.5, -3.7, 1.8), (2.5, 1.0, 0.6), 28),
-        (500, (2.3, -3.3, 1.2), (2.3, 0.9, 0.5), 28),
+        (100, (-1.6, -7.6, 3.9), (0.0, 1.6, 0.3), 28),
+        (141, (-0.9, -8.3, 4.3), (0.0, 1.5, 0.2), 28),
+        (190, (1.3, -6.8, 1.5), (0.0, 0.7, -0.3), 30),
+        (240, (0.6, -4.7, 0.2), (0.0, 0.6, -0.25), 30),
+        (300, (-0.8, -5.0, 0.6), (0.0, 0.5, -0.2), 30),
+        (345, (-2.3, -5.2, 3.6), (0.0, 1.0, 0.4), 28),
+        (405, (-0.9, -3.2, 2.0), (0.1, 1.6, 0.5), 28),
+        (460, (1.5, -3.7, 1.8), (2.5, 1.0, 1.1), 28),
+        (500, (2.3, -3.3, 1.2), (2.3, 0.9, 1.0), 28),
         (548, (-0.5, -1.9, -0.35), (-1.1, 1.1, -0.7), 30),
-        (600, (-2.7, -6.2, 3.1), (0.0, 1.3, -0.3), 28),
-        (650, (-1.2, -5.7, 2.6), (0.0, 1.0, -0.3), 28),
-        (700, (0.9, -3.7, 2.4), (0.1, 0.8, -0.1), 28),
-        (760, (3.3, -7.2, 3.4), (0.0, 1.5, 0.2), 28),
-        (800, (1.2, -5.3, 1.1), (0.0, 0.6, 0.2), 28),
-        (870, (0.0, -9.8, 3.1), (0.0, 1.6, 0.3), 28),
+        (600, (-2.7, -6.2, 3.1), (0.0, 1.3, 0.2), 28),
+        (650, (-1.2, -5.7, 2.6), (0.0, 1.0, 0.2), 28),
+        (700, (0.9, -3.7, 2.4), (0.1, 0.8, 0.4), 28),
+        (760, (3.3, -7.2, 3.4), (0.0, 1.5, 0.7), 28),
+        (800, (1.2, -5.3, 1.1), (0.0, 0.6, 0.7), 28),
+        (870, (0.0, -9.8, 3.1), (0.0, 1.6, 0.8), 28),
     ]
 
     @staticmethod
@@ -784,6 +922,7 @@ class Scene(kp.Scene):
     def build(self):
         self.world()
         self.block()
+        self.neighborhood()
         self.pond()
         self.hero()
         self.plan()
@@ -814,7 +953,7 @@ def export_meta(path, cam):
                   [WIN1[0], B_ADD - 1, "Winter"], [WIN2[0] + 2, B_STOP - 1, "November"],
                   [B_SPRING + 1, B_GET - 1, "April"], [B_KOI - 4, FRAMES, "50 years later"]],
         "cross": [B_STOP + 8, B_SPRING - 2],
-        "grade": {"contrast": 1.08, "saturation": 1.12, "vignette": 0.22, "grain": 0.035},
+        "grade": {"contrast": 1.08, "saturation": 1.12, "vignette": 0.2, "grain": 0.015},
     }
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w") as fh:
