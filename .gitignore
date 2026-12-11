@@ -3,3 +3,5 @@ out/
 __pycache__/
 *.blend1
 koi_session_export.zip
+koi_chat.md
+koi_chat_full.md
