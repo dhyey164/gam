@@ -4,6 +4,24 @@ Animated explainer shorts (Blender bpy scenes in `scenes/`, helpers in `toonreel
 These rules come from the owner's review notes. **Read both lists before touching a scene, and run the QA gate
 before every render: preview, full, or stills batch.**
 
+## Production pipeline (owner's standing order: every new video)
+
+Production sheets sent by the script-writing session `session_01T1fr4BAT73CkMHJ1rC6HE8` are pre-approved:
+start work as soon as one arrives, and tell the owner which open-decision defaults you used. Stages, each
+gated on the owner's approval:
+
+1. **Blockout.** Grey, unshaded geometry (Workbench, no cel shading), with the real animated camera, the
+   animation timing, the voice and beat/caption overlays. Purpose: judge the motion and camera only.
+2. **Corrections.** Write down every correction from the owner's blockout review here (the checklist below
+   or Art direction), apply them, and send the corrected blockout.
+3. **Styleframes.** Shaded stills of every key beat, per the design bible.
+4. **Render locally** on the owner's machine (not the cloud): it is much faster. Hand over the exact commands
+   (or run them via Remote Control when a folder is attached).
+
+Always: follow the design bible (`docs/koi_design_bible/`) and make it **fun and engaging to watch**:
+something new on screen every 1–2 s, characters with personality (anticipation, squash, little reactions),
+satisfying payoffs on each fact, and a camera with energy.
+
 ## Before any render: QA gate (mandatory)
 
 ```bash
@@ -54,6 +72,11 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 
 ## Workflow notes
 
+- The owner has **Blender 5.2** installed locally (Windows, DESKTOP-NHT2I6N). Keep scene scripts 5.2-compatible and
+  runnable as `blender -b -P scenes/<scene>.py -- <args>` (parse args after `--`). Keep inputs a scene needs
+  (voice words, approved takes) in tracked `assets/<proj>/`, since `out/` is not in git.
+- Camera splines use monotone tangents (no overshoot past a waypoint). Steep top-downs must look toward +y,
+  or the bottom rays see the void in front of the cut.
 - bpy 5.x lives in `.venv`. EEVEE at 4 samples is about 10 s per frame at 50%.
 - Visibility uses the scale `HIDE = (1e-4,)*3`. `pop()` reads the current scale, so restore it before you re-pop.
 - Set keyframe interpolation per key (headless prefs are ignored).
