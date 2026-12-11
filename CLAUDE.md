@@ -53,6 +53,8 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 | C10 | **Seasons and state changes ramp** over ≥ 6 frames, or are hidden by motion. Never a hard single-frame cut unless it is a deliberate story beat. | `check_snaps` (scale) + *manual* |
 | C11 | **People are real figures, never squashed shapes.** Articulated limbs (2-bone arms and legs), real poses for walk, crawl, sit and cheer. Never fake a pose by scaling (sitting = bent hips and knees). Heads must clear the ceiling. | *Manual: still of every pose* |
 | C12 | **Flows come from their physical source.** Cold air only ever comes from outside; it never flows backwards out of a room to make a point. Show flows as curves that draw on and trim off (trim path), plus particles riding them. | *Manual* |
+| C13 | **Domes close cleanly.** Spiral rows tile the shell with no skipped slivers or gaps, and the key block fills the crown (no stepped notch where a row meets the cut). | *Manual: section still at the key block* |
+| C14 | **Never a dead moment.** While something slow happens (digging, walking), keep the explained flow moving on screen: dashes running along the flow curves, puffs cycling from the source. | *Manual* |
 
 ## Art direction (taste: the defaults for every new video)
 
@@ -61,12 +63,17 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
   saturation 1.12, vignette 0.2, grain ≤ 0.015.
 - **World:** a grounded, real place (a neighbourhood with houses, road, trees, hills) instead of floating islands
   or flat cloud cards. The sky is a gradient with depth.
-- **Opening hook:** start graphic and fast. Example (igloo): overhead 2.5D view with wind gusts sweeping across,
-  snap lens change 10 mm at 0:00 to 35 mm at 0:01, then a drone dive from the sky into an X-ray reveal.
+- **Opening hook / ending:** an isometric 2.5D diorama (near-orthographic: long lens from far away, ~35° down,
+  corner-on): the place as a little plateau on a frozen sea, wind gusts sweeping across, then a mild orbit and
+  a dolly-zoom dive into the X-ray reveal. The ending pulls back out to the same pose (loop).
+  No handheld camera wiggle and no snap lens changes (review rmxjbwqhk).
 - **Loop:** the last frame matches the first (same camera, lens, state), so the video loops seamlessly.
 - **Exaggerate the payoffs:** squash and stretch on reveals (a lamp igniting overshoots), shockwave rings, heat
   lines, glows. Show abstract facts as cute graphics (heat = wavy red noodles bouncing off a wall; a snowflake
   outside stays perfect = heat didn't escape).
+- **Show physics as the thing itself:** trapped air = round, wobbling bubbles between snow grains (not flat
+  discs); warm air circulates along the inside of the walls; ice crystals outside are small and drift down slowly.
+- **Interiors are roomy and cozy:** space to sit, furs, rugs, cushions, lamp glow. Pits and trenches stay modest.
 - **People:** detailed, appealing characters (faces, clothing, hands) at the styled stage; never blobby capsules.
 - **Camera:** one continuous shot (no cuts) that moves through real 3D space: orbits, crane ups and downs,
   low skims across the water, top-downs, a little roll on turns, lens changes (22–40 mm). Not a 2.5D dolly that

@@ -1,5 +1,9 @@
 """Igloo short #16 "How Igloos Stay Warm at -40" (about 29 s): one continuous camera over a cut-away snowfield.
 
+v3 (review rmxjbwqhk): opens and ends on a near-orthographic isometric diorama (a snow plateau on a frozen sea),
+a mild orbit instead of the 10->35 mm snap and handheld wiggle; dome rows tile with no gaps and a closed crown;
+roomier, cozier interior with a shallower cold trap.
+
 Stage 1 = BLOCKOUT (Workbench, flat greys plus a few story tints) to judge motion and camera only.
 Beat timings come from the narration's word timestamps (out/igloo/voice/words.json).
 
@@ -17,9 +21,13 @@ Every animated element and what it means (C6):
   builder       walks in with a snow knife, chops and lifts every slab, cheers when the key block holds
   family        partner + child + husky walk over the snow, crawl the tunnel, step up and sit on the platform
   lamp          carried in by the partner; big squash-and-stretch ignition + warm shockwave on "lamp"
-  heat noodles  three red lines hit the wall and bounce back in; a snowflake outside stays perfect
+  trapped air   a lens on the wall: round air bubbles (wobbling) packed between white snow grains
+  warm loops    warm air circulates round the inside of the dome (dashes chasing round 3 loops); small ice
+                crystals outside drift down slowly, still frozen (heat didn't escape)
+  rugs/cushions furs and a rug unroll from one edge, cushions plop down when the family settles; a cut step
   cold air      comes from OUTSIDE only: curves trim inward through the door (beat 6); after the dig, new
-                wind dives into the lowered tunnel and pools there (beat 7); the first puffs fade, never reverse
+                wind dives into the lowered tunnel and pools there (beat 7); the first puffs fade, never reverse;
+                while the trench is dug, gusts keep running down the ramp into the tunnel (no dead moment)
   body heat     wavy heat lines and pulsing rings off every person
   warm air      a fountain from the lamp that gathers under the dome; the platform glows
   snow          blizzard falls at night; flakes shrink out before they wrap (C1)
@@ -68,12 +76,14 @@ rnd = random.Random(16)
 
 # ---- set dimensions (metres). Dome centre on the cut plane y=0; tunnel runs to -x.
 CX = 0.8                                        # dome centre x
-RI, RO, HI, HO = 1.75, 2.0, 1.8, 2.05           # inner/outer radius and height of the shell (ground z=0)
+RI, RO, HI, HO = 2.0, 2.25, 2.0, 2.25           # inner/outer radius and height of the shell (ground z=0); v3: roomier
 PLAT_X = 1.1                                    # sleeping platform (uncut snow) starts here
-FLOOR, TUN_FLOOR = -0.4, -0.8                   # dug living floor, dug-down tunnel floor (cold trap)
+FLOOR, TUN_FLOOR = -0.4, -0.65                  # dug living floor, dug-down tunnel floor (cold trap; v3: shallower)
 TUN_X0, TUN_X1, TUN_W = -3.4, -0.4, 0.5         # trench x range and half-width (y 0..0.5)
 RAMP_X = -4.4                                   # entrance ramp from the surface down to the trench
-LAMP = Vector((2.15, 0.42, 0.0))
+LAMP = Vector((2.45, 0.5, 0.0))
+# v3 diorama: the camp sits on a snow plateau with ice cliffs above a frozen sea (isometric opening/ending)
+GX0, GX1, GY0, GY1, GZ, SEA_Z = -7.5, 7.0, -5.0, 8.0, -3.2, -3.0
 
 PAL = {                                         # blockout greys + story tints only
     "snow": (0.86, 0.87, 0.89), "cut": (0.74, 0.76, 0.80), "block": (0.95, 0.95, 0.96),
@@ -82,7 +92,8 @@ PAL = {                                         # blockout greys + story tints o
     "cold": (0.18, 0.47, 0.74), "warm": (0.95, 0.68, 0.35), "aurora": (0.50, 0.94, 0.69),
     "far": (0.80, 0.82, 0.86), "wood": (0.75, 0.60, 0.45), "knife": (0.3, 0.3, 0.32), "glow": (1.0, 0.85, 0.5),
     "skin": (0.80, 0.62, 0.50), "mitt": (0.30, 0.24, 0.20), "heat": (0.90, 0.22, 0.16), "heatring": (0.95, 0.45, 0.2),
-    "wind": (0.80, 0.90, 1.0), "xray": (0.45, 0.85, 1.0),
+    "wind": (0.80, 0.90, 1.0), "xray": (0.45, 0.85, 1.0), "ice": (0.70, 0.83, 0.90), "fur": (0.62, 0.50, 0.38),
+    "rug": (0.78, 0.40, 0.30), "cushion": (0.85, 0.72, 0.52), "grain": (0.99, 0.99, 1.0),
 }
 SKY_DAY, SKY_NIGHT = (0.62, 0.74, 0.88), (0.05, 0.09, 0.18)
 
@@ -212,7 +223,7 @@ class Scene:
 
     # ---- ground: one wide slab cut along y=0, with the pit + trench + entrance ramp boolean-cut out
     def ground(self):
-        g = box("Ground", -60, 60, 0, 60, -40, 0, "snow")
+        g = box("Ground", GX0, GX1, 0, GY1, GZ, 0, "snow")
         cutters = []
         for x0, x1, y0, y1, z0 in self.pit_rects() + [(TUN_X0, TUN_X1, 0, TUN_W, TUN_FLOOR)]:
             cutters.append(box("Cut", x0, x1, y0 - 2, y1, z0, 0.5, None))
@@ -240,23 +251,23 @@ class Scene:
         for c in cutters:
             bpy.data.objects.remove(c)
         # far snowfield beyond the slab (edge-joined, never overlapping) + distant world
-        mesh_obj("FarField", [(-400, 60, 0), (400, 60, 0), (400, 500, 0), (-400, 500, 0)], [(0, 1, 2, 3)], "snow")
+        mesh_obj("Sea", [(-400, -400, SEA_Z), (400, -400, SEA_Z), (400, 500, SEA_Z), (-400, 500, SEA_Z)], [(0, 1, 2, 3)], "ice")
         for i, (x, y, r) in enumerate([(-16, 34, 1.6), (13, 28, 1.4), (27, 48, 1.8), (-30, 55, 1.5)]):
             d = uv_sphere(f"FarIgloo{i}", r, "far", seg=14, ring=6)
-            d.location = (x, y, -0.02 * r)
+            d.location = (x, y, SEA_Z - 0.02 * r)
             for v in d.data.vertices:
                 v.co.z = max(0.0, v.co.z)
             self.far_igloos = getattr(self, "far_igloos", []) + [d]
         for i in range(6):                               # pressure ridges: tilted slabs
             b = box(f"Ridge{i}", -1.2, 1.2, -0.25, 0.25, -0.3, 0.5, "far")
-            b.location = (-22 + i * 9 + rnd.uniform(-2, 2), 18 + rnd.uniform(0, 6), 0)
+            b.location = (-22 + i * 9 + rnd.uniform(-2, 2), 18 + rnd.uniform(0, 6), SEA_Z)
             b.rotation_euler = (rnd.uniform(-0.3, 0.3), rnd.uniform(-0.35, 0.35), rnd.uniform(0, 3.1))
         for i in range(5):                               # low white hills
             h = uv_sphere(f"Hills{i}", 30, "far", seg=16, ring=8, sz=0.18)
-            h.location = (-110 + i * 55, 110 + rnd.uniform(-10, 10), 0)
+            h.location = (-110 + i * 55, 110 + rnd.uniform(-10, 10), SEA_Z)
         for i in range(7):                               # pale mountains at ~200 m
             m = cyl(f"Mountains{i}", rnd.uniform(40, 60), rnd.uniform(22, 34), "far", seg=7, r2=0.5)
-            m.location = (-260 + i * 85, 210 + rnd.uniform(-20, 20), -1)
+            m.location = (-260 + i * 85, 210 + rnd.uniform(-20, 20), SEA_Z - 1)
         # sled (prop) parked outside on the right
         sled = empty("Sled", (4.3, 2.2, 0))
         box("SledDeck", -0.8, 0.8, -0.28, 0.28, 0.12, 0.2, "wood", sled)
@@ -267,12 +278,12 @@ class Scene:
     def pit_rects(self):
         """floor pit = 0.5 m cells inside the dome, left of the platform: (x0, x1, y0, y1, z_floor)"""
         out = []
-        xs = [PLAT_X - 0.5 * k for k in range(4, -1, -1)]
+        xs = [PLAT_X - 0.5 * k for k in range(3, -1, -1)]          # v3: smaller pit (no box by the tunnel)
         for j in range(3):
             y0, y1 = 0.5 * j, 0.5 * (j + 1)
             for i in range(len(xs) - 1):
                 x0, x1 = xs[i], xs[i + 1]
-                if all(math.hypot(x - CX, y) <= 1.72 for x in (x0, x1) for y in (y0, y1)):
+                if all(math.hypot(x - CX, y) <= RI - 0.03 for x in (x0, x1) for y in (y0, y1)):
                     out.append((x0, x1, y0, y1, FLOOR))
         return out
 
@@ -321,20 +332,21 @@ class Scene:
     def blocks(self):
         """spiral rows (half dome: the cut-away), key block, tunnel arch; plus their source slabs in the pit"""
         G = 0.004                                       # half-gap between neighbours (>= 5 mm seams, C2)
-        ROW, CAP, PASSES = math.radians(13), math.radians(78), 6
+        ROW, PASSES = math.radians(13), 5
         specs = []                                      # (kind, P)
-        for p in range(PASSES + 1):
+        # v3 (C13): the rows tile the shell with no gaps. Row 1 is the ramp row (cut diagonally from the ground),
+        # rows 2..5 climb the spiral, and the key block caps everything above the spiral's end, up to the crown,
+        # so the section through the dome is one clean arc (no skipped slivers, no stepped vent notch).
+        for p in range(1, PASSES + 1):
             def bot(th, p=p):
-                return max(0.0, (p - 1 + th / math.pi) * ROW) + (G / RO if p else 0.0)
+                return 0.0 if p == 1 else (p - 1 + th / math.pi) * ROW + G / RO
 
             def top(th, p=p):
-                return min(CAP, (p + th / math.pi) * ROW) - G / RO
-            mid = min(CAP - ROW / 2, (p + 0.5) * ROW)
+                return (p + th / math.pi) * ROW - G / RO
+            mid = (p + 0.5) * ROW
             n = max(3, round(math.pi * RO * math.cos(mid) / 0.62))
             for k in range(n):
                 th0, th1 = k / n * math.pi, (k + 1) / n * math.pi
-                if top(0.5 * (th0 + th1)) - bot(0.5 * (th0 + th1)) < math.radians(2.5):
-                    continue
                 gth = G / (RO * max(0.2, math.cos(mid)))
                 th0g, th1g = (th0 + gth if k else th0), (th1 - gth if k < n - 1 else th1)
                 P = self.dome_param(th0g, th1g, bot, top)
@@ -342,8 +354,9 @@ class Scene:
                 if c.x < CX - 1.0 and c.y < 0.9 and c.z < 0.75:      # the doorway into the tunnel
                     continue
                 specs.append(("dome", P))
-        key_P = self.dome_param(0.0, math.pi, lambda th: CAP + G / RO, lambda th: math.radians(86))
-        specs.append(("key", key_P))                    # vent hole stays open above 86 deg
+        self.key_bot = lambda th: (PASSES + th / math.pi) * ROW + G / RO
+        key_P = self.dome_param(0.0, math.pi, self.key_bot, lambda th: math.radians(90))
+        specs.append(("key", key_P))                    # the crown: fills the circle exactly
         arch = []
         segs = [(-3.35, -2.8), (-2.79, -2.24), (-2.23, -1.68), (-1.67, -1.15)]
         for x0, x1 in segs:
@@ -379,7 +392,7 @@ class Scene:
 
             def Q(u, v, w, x0=x0, x1=x1, y0=y0, y1=y1, z0=z0, z1=z1):
                 return Vector((x0 + u * (x1 - x0), y0 + w * (y1 - y0), z0 + v * (z1 - z0)))
-            o, sk = self.block_mesh(f"Block{i:02d}_{kind}", P, Q)
+            o, sk = self.block_mesh(f"Block{i:02d}_{kind}", P, Q, nu=12 if kind == "key" else 3, nv=3 if kind == "key" else 2)
             self.block_objs.append((kind, o, sk, Q(0.5, 0.5, 0.5), P(0.5, 0.5, 0.5)))
 
         # lower trench cells: dug out in beat 7, thrown onto a snowbank by the ramp
@@ -387,11 +400,11 @@ class Scene:
         for i in range(6):
             x0, x1 = TUN_X0 + 0.5 * i + 0.003, TUN_X0 + 0.5 * (i + 1) - 0.003
             Q = lambda u, v, w, x0=x0, x1=x1: Vector((x0 + u * (x1 - x0), 0.003 + w * (TUN_W - 0.006),  # noqa: E731
-                                                      TUN_FLOOR + 0.003 + v * (-FLOOR - 0.006)))
+                                                      TUN_FLOOR + 0.003 + v * (FLOOR - TUN_FLOOR - 0.006)))
             bx, by = -4.9 + 0.55 * (i % 3), 2.4 + 0.5 * (i // 3)
             bz = 0.0 if i < 3 else 0.0
             P = lambda u, v, w, bx=bx, by=by, bz=bz, i=i: Vector((bx + u * 0.5, by + w * 0.44,  # noqa: E731
-                                                                  bz + 0.003 + v * (0.38 - 0.003)))
+                                                                  bz + 0.003 + v * (FLOOR - TUN_FLOOR - 0.006)))
             o, sk = self.block_mesh(f"Trench{i}", P, Q)
             self.trench_objs.append((o, sk, Q(0.5, 0.5, 0.5), P(0.5, 0.5, 0.5)))
 
@@ -531,7 +544,7 @@ class Scene:
 
     def cast(self):
         stand = (1.3, 0.45, 0.0)                       # builder works from the platform, under the crown (head clears)
-        seats = {"Builder": ((1.3, 0.95, 0.0), -90), "Partner": ((1.85, 0.8, 0.0), -110), "Child": ((1.6, 0.42, 0.0), -80)}
+        seats = {"Builder": ((1.55, 1.2, 0.0), -80), "Partner": ((2.3, 1.05, 0.0), -115), "Child": ((1.75, 0.5, 0.0), -60)}
         b = self.person("Builder")
         knife = box("Knife", -0.015, 0.015, -0.02, 0.02, -0.5, -0.2, "knife", b["elR"])
         _ = knife
@@ -572,10 +585,10 @@ class Scene:
         a0 = B_AIR + 36
         for nm, rig, lag in (("Partner", p, 0), ("Child", k, 8)):
             t = a0 + lag
-            key(rig["root"], "location", B_AIR + 26, (-9.5, 0.28, 0.0), "BEZIER")
+            key(rig["root"], "location", B_AIR + 26, (-7.2, 0.28, 0.0), "BEZIER")
             kscale(rig["root"], B_AIR + 27, HIDE)
             kscale(rig["root"], B_AIR + 34, 1.0)
-            self.travel(rig, [(t, (-9.5, 0.28, 0.0), 0), (t + 32, (RAMP_X - 0.2, 0.28, 0.0), 0),
+            self.travel(rig, [(t, (-7.2, 0.28, 0.0), 0), (t + 32, (RAMP_X - 0.2, 0.28, 0.0), 0),
                               (t + 40, (TUN_X0 - 0.15, 0.28, FLOOR + 0.06), 0)])
             self.travel(rig, [(t + 52, (TUN_X0 + 0.15, 0.28, FLOOR), 0), (t + 66, (TUN_X1 - 0.3, 0.28, FLOOR), 0)],
                         gait="crawl", step=6)                 # 12 frames to get down, 12 to get up again
@@ -609,10 +622,10 @@ class Scene:
         key(dog, "location", 1, spot)
         kscale(dog, 1, (1, 1, 0.6))
         shrink(dog, REW0 + 6, 6, full=(1, 1, 0.6))
-        key(dog, "location", B_AIR + 26, (-9.8, 0.9, 0.0))
+        key(dog, "location", B_AIR + 26, (-7.2, 0.9, 0.0))
         kscale(dog, B_AIR + 27, HIDE)
         kscale(dog, B_AIR + 34, 1.0)
-        path_keys(dog, [(a0 + 4, (-9.8, 0.9, 0.0)), (a0 + 40, spot)])
+        path_keys(dog, [(a0 + 4, (-7.2, 0.9, 0.0)), (a0 + 40, spot)])
         key(dog, "rotation_euler", a0 + 40, (0, 0, 0))
         key(dog, "rotation_euler", a0 + 50, (0, 0, math.radians(150)))
         kscale(dog, a0 + 46, 1.0)
@@ -652,15 +665,59 @@ class Scene:
         pts = [(PLAT_X, 0.006)]
         for j in range(17):
             a = math.radians(-2 + 90 * j / 16)
-            x, y = CX + 1.72 * math.cos(a), 1.72 * math.sin(a)
+            x, y = CX + (RI - 0.03) * math.cos(a), (RI - 0.03) * math.sin(a)
             if x >= PLAT_X:
                 pts.append((x, max(0.006, y)))
-        pts.append((PLAT_X, math.sqrt(max(0, 1.72 ** 2 - (PLAT_X - CX) ** 2))))
+        pts.append((PLAT_X, math.sqrt(max(0, (RI - 0.03) ** 2 - (PLAT_X - CX) ** 2))))
         glow = mesh_obj("PlatformGlow", [(x, y, 0.007) for x, y in pts], [tuple(range(len(pts)))], None)
         gm = bpy.data.materials.new("PlatformGlowMat")
         glow.data.materials.append(gm)
         self.alpha_keys(gm, PAL["warm"], [(1, 0.4), (REW0 + 2, 0.4), (REW0 + 8, 0.0), (W(69) - 4, 0.0),
                                           (W(69) + 6, 0.55), (W(69) + 14, 0.4)])
+
+    def cozy(self):
+        """v3 (review rmxjbwqhk note 7): a roomy, cozy home. Furs and a rug are unrolled and cushions plopped down
+        as the family settles (C6: each one is laid down from an edge, not popped); a cut step to climb up"""
+        def pelt(name, x0, y0, w, d, z, m, seed):
+            r = random.Random(seed)
+            n = 12
+            v = [(0.0, 0.0, 0.0)]
+            for j in range(n):
+                a = 2 * math.pi * j / n
+                k = 1.0 + r.uniform(-0.12, 0.1) + (0.12 if j % 3 == 0 else 0.0)   # legs of the pelt
+                v.append((0.5 * w * (1 + k * math.cos(a)), 0.5 * d * k * math.sin(a), 0.0))
+            o = mesh_obj(name, v, [(0, j + 1, (j + 1) % n + 1) for j in range(n)], m)
+            o.location = (x0, y0 + 0.5 * d, z)        # origin on the edge it unrolls from
+            return o
+        t_set = B_AIR + 36 + 96
+        items = [pelt("FurRug", PLAT_X + 0.08, 0.72, 1.25, 0.95, 0.016, "fur", 3),
+                 pelt("FurRug2", PLAT_X + 0.12, 0.08, 0.95, 0.5, 0.024, "fur", 5),
+                 pelt("PitRug", -0.3, 0.2, 1.1, 0.95, FLOOR + 0.008, "rug", 7)]
+        for j, o in enumerate(items):
+            kscale(o, 1, 1.0)
+            o.keyframe_insert("scale", frame=1)
+            kscale(o, REW0 + 3, 1.0)
+            kscale(o, REW0 + 9, (1e-4, 1.0, 1.0))      # rolled up (rewind)
+            kscale(o, t_set + 6 * j - 1, (1e-4, 1.0, 1.0))
+            kscale(o, t_set + 6 * j + 9, 1.0)          # unrolled across the floor
+            EVENTS.append((t_set + 6 * j + 2, "thud"))
+        for j, (x, y) in enumerate(((1.3, 1.62), (1.95, 1.42))):
+            c = uv_sphere(f"Cushion{j}", 0.17, "cushion", seg=12, ring=6, sz=0.5)
+            c.location = (x, y, 0.016 + 0.17 * 0.5 + 0.012)
+            key(c, "location", 1, tuple(c.location))
+            kscale(c, 1, 1.0)
+            shrink(c, REW0 + 4, 6)
+            f = t_set + 20 + 5 * j
+            kscale(c, f - 1, HIDE)
+            key(c, "location", f - 1, (x, y, c.location.z + 0.5))
+            key(c, "location", f + 6, (x, y, c.location.z))
+            kscale(c, f + 4, (0.6, 0.6, 0.6))
+            kscale(c, f + 7, (1.18, 1.18, 0.78))       # plop: squash on landing
+            kscale(c, f + 12, 1.0)
+            EVENTS.append((f + 6, "pop"))
+        # the step cut between the dug floor and the platform (the family steps up here)
+        step = box("Step", PLAT_X - 0.3, PLAT_X - 0.006, 0.3, 0.9, FLOOR + 0.006, FLOOR / 2, "snow")
+        _ = step
 
     def ring(self, name, r_in, r_out, m, loc, n=32):
         v, f = [], []
@@ -762,11 +819,11 @@ class Scene:
         (and on the last line it closes again, so the video loops)"""
         G = 0.006
         pieces = []
-        pieces.append((box("FrontGround", -60, 60, -60, -G, -1.0, 0.0, None), -10.0))
+        pieces.append((box("FrontGround", GX0, GX1, GY0, -G, GZ, 0.0, None), -10.0))
         # near half of the dome (whole shell) + near half of the tunnel arch
         def Pd(u, v, w):
             th = math.pi + u * math.pi
-            ph = v * math.radians(86)
+            ph = v * math.radians(90)
             R, H = RI + w * (RO - RI), HI + w * (HO - HI)
             return Vector((CX + R * math.cos(ph) * math.cos(th), R * math.cos(ph) * math.sin(th) - G, H * math.sin(ph)))
         dome, _ = self.block_mesh("FrontDome", Pd, Pd, nu=16, nv=7)
@@ -832,6 +889,29 @@ class Scene:
             # once the door is lowered these warm up and fade where they are (no backwards flow)
             shrink(o, max(pts[-1][0] + 4, B_LOW + 4 + i), 10)
             self.cold_a.append(o)
+        # v3 (review rmxjbwqhk note 6): no dead moment while the trench is dug. Outside air keeps gusting down the
+        # ramp into the tunnel (dashes + puffs that settle on the tunnel floor), only ever from outside (C12)
+        gust = []
+        for i in range(3):
+            y = 0.12 + 0.13 * i
+            pts = [(-7.4, y, 1.0 + 0.2 * i), (-5.4, y, 0.5), (RAMP_X + 0.3, y, 0.1), (TUN_X0 + 0.2, y, FLOOR + 0.22),
+                   (TUN_X0 + 0.9, y, FLOOR + 0.12), (-1.6, y, FLOOR + 0.1)]
+            o = self.streamline(f"ColdGust{i}", pts, "cold", width=0.02)
+            per = 30 + 3 * i
+            for s0 in range(B_DOOR + 6 + 7 * i, B_SINK + 10 - per, int(1.3 * per) + 3):
+                self.dash(o, s0, per, 0.35)
+            gust.append(pts)
+        for i in range(16):
+            o = uv_sphere(f"ColdGustAir{i:02d}", 0.055, "cold", seg=8, ring=5)
+            y = rnd.uniform(0.1, 0.42)
+            s = B_DOOR + 8 + 4 * i
+            end = (rnd.uniform(TUN_X0 + 0.5, TUN_X1 - 0.6), y, FLOOR + rnd.uniform(0.07, 0.16))
+            kscale(o, 1, HIDE)
+            key(o, "location", s - 1, (-7.2, y, 1.0), "BEZIER")
+            grow(o, s, 6)
+            path_keys(o, [(s, (-7.2, y, 1.0)), (s + 18, (RAMP_X, y, 0.25)), (s + 28, (TUN_X0 + 0.25, y, FLOOR + 0.2)),
+                          (s + 44, end)])
+            shrink(o, max(s + 50, B_SINK - 4 + i % 5), 8)   # they melt into the new pool as it forms
         # beat 7: new wind from outside dives into the dug-down tunnel and stays there
         for i in range(5):
             y = 0.1 + 0.08 * i
@@ -893,8 +973,9 @@ class Scene:
         EVENTS.append((B_BODY + 2, "bubbles"))
 
     def heat_lines(self):
-        """beat 5: 'mostly trapped air' (magnifier), then 'heat barely escapes': three red noodles hit the wall
-        and curl back in; a snowflake right outside stays frozen"""
+        """beat 5 (v3, review rmxjbwqhk): 'mostly trapped air' = a lens full of round wobbling air bubbles between
+        snow grains; 'heat barely escapes' = warm loops circulating along the inside of the dome, while small ice
+        crystals drift down slowly outside, untouched"""
         c = Vector((CX + 0.5 * (RI + RO) * math.cos(math.radians(26)), -0.012, HI * math.sin(math.radians(26)) + 0.02))
         lens = empty("Lens", tuple(c))
         ring_v, ring_f = [], []
@@ -907,42 +988,86 @@ class Scene:
             a, b = 2 * j, 2 * ((j + 1) % n)
             ring_f.append((a, b, b + 1, a + 1))
         mesh_obj("LensRing", ring_v, ring_f, "knife", lens)
-        for i in range(16):
-            ang, rr = rnd.uniform(0, 6.28), 0.26 * math.sqrt(rnd.random())
-            uv_sphere(f"Pocket{i}", rnd.uniform(0.025, 0.05), "cold", seg=8, ring=4, sz=0.3, parent=lens,
-                      center=(rr * math.cos(ang), -0.004, rr * math.sin(ang)))
+        back = [(0, 0.006, 0)] + [(0.3 * math.cos(2 * math.pi * j / n), 0.006, 0.3 * math.sin(2 * math.pi * j / n))
+                                  for j in range(n)]
+        mesh_obj("LensBack", back, [(0, j + 1, (j + 1) % n + 1) for j in range(n)], "ice", lens)
+        spots = []
+        for i in range(34):                               # snow grains (white, irregular) packed around the bubbles
+            for _ in range(20):
+                ang, rr = rnd.uniform(0, 6.28), 0.27 * math.sqrt(rnd.random())
+                q = (rr * math.cos(ang), rr * math.sin(ang))
+                if all(math.hypot(q[0] - x, q[1] - z) > 0.075 for x, z, _r in spots):
+                    break
+            r = rnd.uniform(0.014, 0.022)
+            spots.append((q[0], q[1], r))
+            g = uv_sphere(f"Grain{i:02d}", r, "grain", seg=5, ring=3, sz=rnd.uniform(0.5, 0.9), parent=lens,
+                          center=(q[0], -0.03, q[1]))
+            g.rotation_euler = (rnd.uniform(0, 3), rnd.uniform(0, 3), rnd.uniform(0, 3))
+        k = 0
+        for i in range(400):                              # round air bubbles in the gaps (most of the volume)
+            ang, rr = rnd.uniform(0, 6.28), 0.25 * math.sqrt(rnd.random())
+            x, z = rr * math.cos(ang), rr * math.sin(ang)
+            r = rnd.uniform(0.026, 0.045)
+            if any(math.hypot(x - sx, z - sz) < r + sr + 0.004 for sx, sz, sr in spots) or math.hypot(x, z) + r > 0.29:
+                continue
+            spots.append((x, z, r))
+            bub = uv_sphere(f"Pocket{k:02d}", r, "cold", seg=10, ring=6, parent=lens, center=(0, 0, 0))
+            bub.location = (x, -0.03, z)
+            ph = rnd.uniform(0, 6.28)
+            kscale(bub, 1, 1.0)
+            for f in range(B_POCKET - 12, W(37) + 9, 4):  # gentle wobble (round, never snapping)
+                w = 0.08 * math.sin(f * 0.55 + ph)
+                kscale(bub, f, (1 + w, 1, 1 - w))
+            k += 1
+            if k >= 30:
+                break
         kscale(lens, 1, HIDE)
         grow(lens, B_POCKET - 12, 8)
         shrink(lens, W(37) + 2, 6)
         EVENTS.append((B_POCKET - 10, "bubbles"))
-        LABELS.append(("MOSTLY AIR", tuple(c + Vector((0, 0, 0.45))), B_POCKET - 6, W(37)))
+        LABELS.append(("TRAPPED AIR", tuple(c + Vector((0, 0, 0.45))), B_POCKET - 6, W(37)))
+        # warm air circulates round the inner perimeter of the dome (section plane), dashes keep running
         f0 = W(38) - 2                                   # "heat"
-        for j in range(3):
-            z0 = 0.45 + 0.28 * j
+        ctr = Vector((CX, 0.05, 0.8))
+        for j, sc in enumerate((0.88, 0.72, 0.56)):
             pts = []
-            for k in range(8):
-                x = 1.55 + 0.13 * k
-                pts.append((x, 0.05, z0 + 0.07 * math.sin(k * 2.1 + j) + 0.02 * k))
-            wall_x = CX + RI * math.cos(math.asin(min(0.95, (z0 + 0.15) / HI))) - 0.06
-            pts = [p for p in pts if p[0] < wall_x] + [(wall_x, 0.05, z0 + 0.17), (wall_x - 0.12, 0.05, z0 + 0.3),
-                                                      (wall_x - 0.3, 0.05, z0 + 0.25)]      # bounces back in
-            o = self.streamline(f"HeatNoodle{j}", pts, "heat", width=0.026)
-            self.trim(o, f0 + 3 * j, 20, B_COLD - f0 - 42, 12)
+            for k2 in range(13):                         # up the lamp side, over the top, down the far wall
+                t = math.pi * k2 / 12
+                p = Vector((CX + RI * math.cos(t), 0.05, 0.12 + (HI - 0.12) * math.sin(t)))
+                pts.append(tuple(ctr + sc * (p - ctr)))
+            for k2 in range(1, 6):                       # back along the floor to close the loop
+                x = CX - RI + 2 * RI * k2 / 6
+                pts.append(tuple(ctr + sc * (Vector((x, 0.05, 0.12)) - ctr)))
+            pts.append(pts[0])
+            guide = self.streamline(f"WarmLoop{j}", pts, "warm", width=0.014)
+            self.trim(guide, f0 + 3 * j, 16, B_COLD - f0 - 22 - 3 * j, 6)
+            per = 34 - 4 * j
+            for d in range(2):                           # two dashes chase each other round each loop
+                o = self.streamline(f"WarmDash{j}{d}", pts, "heat", width=0.042)
+                for s0 in range(f0 + 4 + 3 * j + d * (int(1.3 * per) + 3) // 2, B_COLD - 4 - int(1.3 * per), int(1.3 * per) + 3):
+                    self.dash(o, s0, per, 0.3)
         EVENTS.append((W(40), "crack"))
-        flake = empty("Snowflake", (CX + RO + 0.42, -0.06, 0.95))
-        for a in range(3):
-            arm = box(f"FlakeArm{a}", -0.16, 0.16, -0.008, 0.008, -0.012, 0.012, "block", flake)
-            arm.rotation_euler = (0, math.radians(60 * a), 0)
-        for a in range(6):
-            tip = box(f"FlakeTip{a}", -0.04, 0.04, -0.006, 0.006, -0.008, 0.008, "block", flake)
-            ang = math.radians(60 * a)
-            tip.location = (0.1 * math.cos(ang), 0, 0.1 * math.sin(ang))
-            tip.rotation_euler = (0, -ang + math.pi / 2, 0)
-        kscale(flake, 1, HIDE)
-        grow(flake, W(39) - 4, 8)                        # "barely": it's still a perfect flake out there
-        for f in range(W(39), B_COLD, 10):
-            key(flake, "rotation_euler", f, (0, math.radians((f - W(39)) * 2.0), 0))
-        shrink(flake, B_COLD - 2, 6)
+        # outside: small ice crystals drift down slowly, staying perfect (heat didn't escape)
+        for i in range(13):
+            x0 = CX + RO + rnd.uniform(0.35, 2.2)
+            z0 = rnd.uniform(0.5, 2.8)
+            fl = empty(f"Crystal{i:02d}", (x0, rnd.uniform(-0.3, -0.05), z0))
+            sz = 0.045 if i else 0.075                   # one a bit bigger, near the wall
+            if i == 0:
+                fl.location = (CX + RO + 0.35, -0.08, 0.95)
+            for a in range(3):
+                arm = box(f"Crystal{i:02d}Arm{a}", -sz, sz, -0.004, 0.004, -0.005, 0.005, "grain", fl)
+                arm.rotation_euler = (0, math.radians(60 * a), 0)
+            a0, a1 = W(38) + rnd.randrange(0, 10), B_COLD - 2
+            z_start = fl.location.z
+            key(fl, "location", a0 - 8, tuple(fl.location), "LINEAR")
+            key(fl, "location", a1 + 6, (fl.location.x - 0.15, fl.location.y, z_start - 0.45), "LINEAR")
+            key(fl, "rotation_euler", a0 - 8, (0, 0, 0), "LINEAR")
+            key(fl, "rotation_euler", a1 + 6, (0, math.radians(rnd.choice((-1, 1)) * 70), 0), "LINEAR")
+            kscale(fl, 1, HIDE)
+            grow(fl, a0 - 8, 8)
+            shrink(fl, a1, 6)
+        LABELS.append(("STILL FROZEN", (CX + RO + 1.2, -0.1, 0.45), W(40), B_COLD - 4))
 
     def snowfall(self):
         """blizzard at night; every flake shrinks out before it wraps (C1)"""
@@ -998,32 +1123,44 @@ class Scene:
         EVENTS.append((W(3), "whoosh"))                 # drone dive
 
     # ---- camera: one continuous shot (frames are relative to the beats). Loops: last frame = first frame.
+    @staticmethod
+    def iso(az, dist=150.0, lens=200.0, el=35.0):
+        """near-orthographic isometric diorama view (long lens from far away), azimuth from -y toward +x"""
+        T = Vector((CX - 0.6, 1.0, 0.0))
+        a, e = math.radians(az), math.radians(el)
+        d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+        return tuple(T + dist * d), tuple(T), lens
+
     def waypoints(self):
-        top = ((CX, 0.45, 9.0), (CX, 0.5, 0.0))
+        """v3 (review rmxjbwqhk): iso diorama opening with a mild orbit, no handheld wiggle; ends on the same pose"""
+        iso = self.iso
+        p0, t0, l0 = iso(45)
         return [
-            (1, top[0], top[1], 10, 0),                                                 # overhead, 10 mm
-            (31, (CX, 0.42, 8.7), top[1], 35, 0),                                       # snap zoom to 35 mm by 0:01
-            (W(3) - 2, (CX - 0.1, 0.3, 8.3), top[1], 35, 0),                            # hold on the wind
-            (W(7) - 4, (0.5, -3.2, 3.6), (1.0, 0.8, 0.4), 26, -6),                      # drone dive + X-ray
-            (B_MADE - 4, (0.9, -2.7, 0.5), (1.5, 0.8, 0.4), 28, 0),                     # inside: +16
+            (1, p0, t0, l0, 0),                                                         # iso diorama
+            (46, *iso(38), 0),                                                          # mild orbit
+            (W(3) - 2, *iso(30, 140, 190), 0),
+            (W(3) + 14, *iso(24, 34, 62, 30), -2),                                      # dolly-zoom dive
+            (W(7) - 4, (0.5, -3.2, 3.6), (1.0, 0.8, 0.4), 26, -4),                      # into the X-ray
+            (B_MADE - 4, (0.9, -2.9, 0.5), (1.5, 0.8, 0.4), 28, 0),                     # inside: +16
             (REW1, (-0.6, -9.0, 5.2), (0.4, 1.8, -0.2), 26, -4),                        # rewind: fast pull back + up
-            (B_CUT + 20, (0.6, -4.6, 1.5), (0.3, 0.8, -0.3), 26, -2),                   # swing down to the section
-            (B_STACK - 4, (-0.3, -3.6, 1.0), (0.4, 0.8, 0.0), 28, 0),
-            (B_SPIRAL, (-2.6, -3.2, 2.0), (0.6, 0.9, 0.6), 28, -4),                     # rise with the spiral
-            (B_KEY - 2, (-0.6, -2.1, 4.0), (0.8, 1.2, 1.4), 28, -2),
-            (B_AIR + 2, (0.6, -1.6, 4.9), (0.8, 1.0, 1.6), 30, 0),                      # down on the key block
-            (B_POCKET - 6, (2.1, -1.4, 1.0), (2.65, 0.2, 0.85), 30, 2),                 # close on the wall
-            (B_COLD - 6, (2.55, -2.5, 1.0), (2.75, 0.3, 0.85), 30, 0),                   # heat noodles + flake
-            (B_COLD + 26, (-3.2, -6.2, 4.4), (-0.6, 1.0, 0.0), 26, -5),                 # night: wide + high
-            (B_DOOR + 6, (-3.4, -2.6, 0.7), (-1.6, 0.6, -0.3), 26, -2),                 # follow the cold to the door
-            (B_LOW + 22, (-2.9, -2.3, 0.0), (-1.8, 0.6, -0.6), 26, 0),                  # low along the tunnel
-            (B_SINK + 30, (-1.4, -1.9, -0.25), (-2.4, 0.6, -0.75), 26, 3),
-            (B_BODY - 2, (0.3, -3.1, 0.75), (1.5, 0.7, 0.6), 28, 0),                    # rise through the interior
-            (B_LAMP + 4, (1.5, -1.5, 0.45), (2.05, 0.6, 0.3), 40, 2),                   # punch in on the lamp
-            (B_END - 4, (1.0, -2.5, 1.2), (1.6, 0.8, 0.8), 28, 2),                      # warm platform
-            (W(76), (CX, -6.5, 2.4), (CX, 0.6, 0.8), 26, 0),                            # back out: the igloo closes
-            (W(79) + 4, (CX, -2.5, 7.2), (CX, 0.4, 0.0), 28, 0),                        # rise
-            (FRAMES, top[0], top[1], 10, 0),                                            # = frame 1 (loop)
+            (B_CUT + 20, (0.6, -4.8, 1.5), (0.3, 0.8, -0.3), 26, -2),                   # swing down to the section
+            (B_STACK - 4, (-0.3, -4.0, 1.1), (0.4, 0.8, 0.0), 28, 0),
+            (B_SPIRAL, (-2.8, -3.6, 2.2), (0.6, 0.9, 0.6), 28, -4),                     # rise with the spiral
+            (B_KEY - 2, (-0.7, -2.6, 4.3), (0.8, 1.2, 1.5), 28, -2),
+            (B_AIR + 2, (0.6, -2.0, 5.3), (0.8, 1.0, 1.8), 30, 0),                      # down on the key block
+            (B_POCKET - 6, (2.3, -1.5, 1.1), (2.9, 0.2, 0.95), 30, 2),                  # close on the wall
+            (B_COLD - 6, (2.3, -6.6, 1.3), (2.2, 0.3, 0.95), 26, 0),                     # whole section: warm loops
+            (B_COLD + 26, (-3.2, -6.4, 4.4), (-0.6, 1.0, 0.0), 26, -5),                 # night: wide + high
+            (B_DOOR + 6, (-3.4, -2.8, 0.7), (-1.6, 0.6, -0.3), 26, -2),                 # follow the cold to the door
+            (B_LOW + 22, (-2.9, -2.5, 0.1), (-1.8, 0.6, -0.4), 26, 0),                  # low along the tunnel
+            (B_SINK + 30, (-1.4, -2.1, -0.05), (-2.4, 0.6, -0.5), 26, 3),
+            (B_BODY - 2, (0.3, -3.3, 0.75), (1.5, 0.7, 0.6), 28, 0),                    # rise through the interior
+            (B_LAMP + 4, (1.6, -1.6, 0.45), (2.15, 0.6, 0.3), 40, 2),                   # punch in on the lamp
+            (B_END - 4, (1.0, -2.7, 1.2), (1.6, 0.8, 0.8), 28, 2),                      # warm platform
+            (W(76), (CX, -6.5, 2.6), (CX, 0.6, 0.8), 26, 0),                            # back out: the igloo closes
+            (W(79) + 4, *iso(62, 34, 62, 30), 2),                                       # pull out to the diorama
+            (FRAMES - 12, *iso(50, 140, 190), 0),
+            (FRAMES, p0, t0, l0, 0),                                                    # = frame 1 (loop)
         ]
 
     @staticmethod
@@ -1065,7 +1202,8 @@ class Scene:
             acc = pos[f + 1] - 2 * pos[f] + pos[f - 1]
             fwd = (self.spline(wp, f, 2) - pos[f]).normalized()
             right = fwd.cross(Vector((0, 0, 1))).normalized()
-            bank[f] = max(-0.1, min(0.1, -acc.dot(right) * 28))
+            near = max(0.0, min(1.0, (25.0 - (self.spline(wp, f, 2) - pos[f]).length) / 10.0))
+            bank[f] = near * max(-0.1, min(0.1, -acc.dot(right) * 28))       # no banking on the far iso poses
         prev = None
         for f in range(1, FRAMES + 1):
             loc = pos[f].copy()
@@ -1073,9 +1211,6 @@ class Scene:
             lens = self.spline(wp, f, 3).x
             win = [bank[g] for g in range(max(0, f - 8), min(FRAMES + 1, f + 9))]
             roll = math.radians(self.spline(wp, f, 4).x) + sum(win) / len(win)
-            env = min(1.0, (f - 1) / 30.0, (FRAMES - f) / 30.0)     # no float at the loop point
-            loc += env * Vector((0.02 * math.sin(f / 23.0), 0.012 * math.sin(f / 31.0 + 1), 0.016 * math.sin(f / 19.0 + 2)))
-            tgt += env * Vector((0.01 * math.sin(f / 29.0 + 3), 0, 0.008 * math.sin(f / 17.0)))
             q = (tgt - loc).to_track_quat("-Z", "Y") @ Quaternion((0, 0, 1), roll)
             rot = q.to_euler("XYZ", prev) if prev is not None else q.to_euler("XYZ")
             prev = rot
@@ -1092,6 +1227,7 @@ class Scene:
         self.animate_blocks()
         self.cast()
         self.lamp()
+        self.cozy()
         self.air()
         self.body_heat()
         self.heat_lines()
@@ -1148,6 +1284,7 @@ def main():
     ap.add_argument("--scale", type=int, default=50)
     ap.add_argument("--meta", default=None)
     ap.add_argument("--blend", default=None)
+    ap.add_argument("--cam", default=None)
     a = ap.parse_args(argv)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -1158,6 +1295,13 @@ def main():
     s.build()
     print(f"frames: {FRAMES}  objects: {len(bpy.data.objects)}  beats: cut {B_CUT} stack {B_STACK} key {B_KEY} "
           f"air {B_AIR} cold {B_COLD} low {B_LOW} sink {B_SINK} lamp {B_LAMP} end {B_END}")
+    if a.cam:                                          # debug view: x,y,z,tx,ty,tz,lens
+        v = [float(t) for t in a.cam.split(",")]
+        s.cam.animation_data_clear()
+        s.cam.data.animation_data_clear()
+        s.cam.location = v[:3]
+        s.cam.rotation_euler = (Vector(v[3:6]) - Vector(v[:3])).to_track_quat("-Z", "Y").to_euler()
+        s.cam.data.lens = v[6]
     if a.meta:
         export_meta(a.meta, s.cam)
         return
