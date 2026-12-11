@@ -72,6 +72,7 @@ HIDE = (1e-4, 1e-4, 1e-4)
 EVENTS = []                                     # (frame, sfx kind) for sunny_audio
 LABELS = []                                     # (text, world pos, f0, f1) for the compositor
 QA_ZFRAMES = [30, 140, 230, 330, 440, 560, 680, 780, 860]
+QA_AMBIENT = ("Flake",)                         # looping blizzard: not "something new" for the dead-moment check
 rnd = random.Random(16)
 
 # ---- set dimensions (metres). Dome centre on the cut plane y=0; tunnel runs to -x.
@@ -1156,8 +1157,8 @@ class Scene:
             (B_SINK + 30, (-1.4, -2.1, -0.05), (-2.4, 0.6, -0.5), 26, 3),
             (B_BODY - 2, (0.3, -3.3, 0.75), (1.5, 0.7, 0.6), 28, 0),                    # rise through the interior
             (B_LAMP + 4, (1.6, -1.6, 0.45), (2.15, 0.6, 0.3), 40, 2),                   # punch in on the lamp
-            (B_END - 4, (1.0, -2.7, 1.2), (1.6, 0.8, 0.8), 28, 2),                      # warm platform
-            (W(76), (CX, -6.5, 2.6), (CX, 0.6, 0.8), 26, 0),                            # back out: the igloo closes
+            (B_END - 4, (1.0, -2.7, 1.45), (1.6, 0.8, 0.6), 28, 2),                      # warm platform
+            (W(76), (CX, -6.5, 2.6), (CX, 0.6, 0.6), 26, 0),                            # back out: the igloo closes
             (W(79) + 4, *iso(62, 34, 62, 30), 2),                                       # pull out to the diorama
             (FRAMES - 12, *iso(50, 140, 190), 0),
             (FRAMES, p0, t0, l0, 0),                                                    # = frame 1 (loop)

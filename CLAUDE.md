@@ -54,7 +54,8 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 | C11 | **People are real figures, never squashed shapes.** Articulated limbs (2-bone arms and legs), real poses for walk, crawl, sit and cheer. Never fake a pose by scaling (sitting = bent hips and knees). Heads must clear the ceiling. | *Manual: still of every pose* |
 | C12 | **Flows come from their physical source.** Cold air only ever comes from outside; it never flows backwards out of a room to make a point. Show flows as curves that draw on and trim off (trim path), plus particles riding them. | *Manual* |
 | C13 | **Domes close cleanly.** Spiral rows tile the shell with no skipped slivers or gaps, and the key block fills the crown (no stepped notch where a row meets the cut). | *Manual: section still at the key block* |
-| C14 | **Never a dead moment.** While something slow happens (digging, walking), keep the explained flow moving on screen: dashes running along the flow curves, puffs cycling from the source. | *Manual* |
+| C14 | **Never a dead moment.** While something slow happens (digging, walking), keep the explained flow moving on screen: dashes running along the flow curves, puffs cycling from the source. Something new must start on screen at least every 2 s (looping ambience such as snowfall is listed in the scene's `QA_AMBIENT` and doesn't count). | `check_dead` |
+| C15 | **No camera wiggle, no snap zooms.** No handheld float or shake (small back-and-forth drift in position or aim), and no lens change that a camera move doesn't compensate. Dolly-zooms and push-ins are fine. | `check_camfeel` |
 
 ## Art direction (taste: the defaults for every new video)
 
@@ -66,7 +67,7 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 - **Opening hook / ending:** an isometric 2.5D diorama (near-orthographic: long lens from far away, ~35° down,
   corner-on): the place as a little plateau on a frozen sea, wind gusts sweeping across, then a mild orbit and
   a dolly-zoom dive into the X-ray reveal. The ending pulls back out to the same pose (loop).
-  No handheld camera wiggle and no snap lens changes (review rmxjbwqhk).
+  No handheld camera wiggle and no snap lens changes (review rmxjbwqhk, C15).
 - **Loop:** the last frame matches the first (same camera, lens, state), so the video loops seamlessly.
 - **Exaggerate the payoffs:** squash and stretch on reveals (a lamp igniting overshoots), shockwave rings, heat
   lines, glows. Show abstract facts as cute graphics (heat = wavy red noodles bouncing off a wall; a snowflake
@@ -95,8 +96,17 @@ in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) li
   `publish_files` index.html + video.mp4 + review.json to that slug. Send the owner the page link.
 - **When feedback arrives** (a "Send to Claude" comment naming a review id): `db_get` `reviews/<id>` for the notes
   (frame, text, strokes with 0..1 points), render annotated full-res frames with
-  `tools/video-review-mod/scripts/annotate.py` from the source video, look at each, log the corrections here, apply
-  Notes may carry `refs` (reference images the owner attached): read each with `read_asset` by its id and match it.
+  `tools/video-review-mod/scripts/annotate.py` from the source video, and look at each. Notes may carry `refs`
+  (reference images the owner attached): read each with `read_asset` by its id and match it.
+- **Every review note becomes a standing rule for all future videos**, not just a fix for this one. Before you
+  apply a review:
+  1. Write each note as a general rule here: a new C-row in the checklist (a bug never to ship again) or a line
+     in Art direction (taste). Tag it with the review id.
+  2. Where a computer can measure it, add an automated check to `toonreel/qa.py`. Prove the check works: it must
+     FAIL on the cut the owner reviewed and pass on the fixed one. Put its name in the Check column.
+  3. Send the new rules to the script-writing session (`session_01T1fr4BAT73CkMHJ1rC6HE8`) so it plans the next
+     production sheets with them.
+  4. In the reply on the review thread, list which rule or check each note became.
 
 ## Workflow notes
 

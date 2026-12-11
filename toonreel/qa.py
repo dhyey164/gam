@@ -10,6 +10,9 @@ Checks (each one exists because a viewer caught it in an earlier cut, see CLAUDE
   camera     the camera never goes inside the ground / slab or too close to geometry
   void       no downward frame ray may miss all geometry (seeing past the edge of the diorama)
   collide    fish (and other movers) never intersect rocks, cave, liner, lilies or each other
+  camfeel    (C15) no camera wiggle (small back-and-forth drift) and no snap zooms (lens changes that a camera
+             move doesn't compensate): owner review rmxjbwqhk, CLAUDE.md art direction
+  dead       never a dead moment (C14): something new must start on screen at least every ~2 s
   audio      no clipping, peaks <= -1 dBFS, no clicks, no harsh high end, music well under the voice
   frames     (post-render) frame-to-frame jumps far above the median are listed for a look
 """
@@ -343,6 +346,142 @@ def check_audio(path):
     print(f"audio: peak {pk:.2f} dBFS, {len(clicks)} clicks, {hi * 100:.1f}% > 6 kHz")
 
 
+# ------------------------------------------------------------------ camera feel (review rmxjbwqhk)
+def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.025, zoom_win=6):
+    """wiggle: the camera (position, or where it looks) reverses direction twice or more in a row with small
+    excursions = a handheld float / shake, not a designed move (designed moves are monotone between waypoints).
+    snap zoom: the lens changes faster than the camera-to-target distance compensates (|dlog lens| - |dlog dist|);
+    a dolly-zoom or a push-in is fine, a punch-in on the lens alone is not."""
+    import bpy
+    from mathutils import Vector
+    scene = bpy.context.scene
+    cam = scene.camera
+    P, D, L, R = [], [], [], []
+    for f in range(1, mod.FRAMES + 1):
+        scene.frame_set(f)
+        M = cam.matrix_world
+        P.append(M.translation.copy())
+        fwd = (M.to_quaternion() @ Vector((0, 0, -1))).normalized()
+        D.append((math.degrees(math.atan2(fwd.x, fwd.y)), math.degrees(math.asin(max(-1, min(1, fwd.z)))), 0.0))
+        L.append(cam.data.lens)
+        # distance to what the camera looks at: first hit along the view axis (None: sky)
+        dg = bpy.context.evaluated_depsgraph_get()
+        hit, loc = scene.ray_cast(dg, M.translation, fwd, distance=2000)[:2]
+        R.append(max(0.05, (loc - M.translation).length) if hit else None)
+    probs = []
+
+    def reversals(series, hyst, unit, lim, label):
+        """turning points with hysteresis: a turn only counts once the motion has gone back by > hyst"""
+        for ax in range(3):
+            vals = [p[ax] for p in series]
+            turns, ext, ext_i, dirn = [], vals[0], 0, 0
+            for i, x in enumerate(vals):
+                if dirn >= 0 and x > ext or dirn <= 0 and x < ext:
+                    if dirn == 0 and abs(x - vals[0]) > hyst:
+                        dirn = 1 if x > vals[0] else -1
+                    ext, ext_i = x, i
+                elif dirn and abs(x - ext) > hyst:
+                    turns.append((ext_i + 1, ext))
+                    dirn, ext, ext_i = -dirn, x, i
+            run = []
+            for a, b in zip(turns, turns[1:]):
+                small = abs(b[1] - a[1]) * unit < lim and b[0] - a[0] < 120
+                run = run + [b] if small else []
+                if len(run) >= wiggle_n:
+                    axis = (("heading", "pitch", "-") if label == "aim" else ("x", "y", "z"))[ax]
+                    probs.append((run[0][0], f"{label} wiggles ({axis}) around f{run[0][0]}-f{run[-1][0]}"))
+                    run = []
+    reversals(P, 0.004, 1.0, wiggle_m, "position")
+    for i in range(1, len(D)):                          # unwrap the heading
+        while D[i][0] - D[i - 1][0] > 180:
+            D[i] = (D[i][0] - 360, D[i][1], 0.0)
+        while D[i][0] - D[i - 1][0] < -180:
+            D[i] = (D[i][0] + 360, D[i][1], 0.0)
+    reversals(D, 0.15, 1.0, wiggle_deg, "aim")
+    zr = []
+    for i in range(1, len(L)):
+        dl = abs(math.log(L[i] / L[i - 1]))
+        dd = abs(math.log(R[i] / R[i - 1])) if R[i] and R[i - 1] else 0.0
+        zr.append(max(0.0, dl - dd))
+    i = 0
+    while i + zoom_win <= len(zr):
+        avg = sum(zr[i:i + zoom_win]) / zoom_win
+        if avg > zoom_rate:
+            j = i
+            while j + zoom_win <= len(zr) and sum(zr[j:j + zoom_win]) / zoom_win > zoom_rate:
+                j += 1
+            probs.append((i + 2, f"snap zoom f{i + 2}-f{j + zoom_win}: lens {L[i]:.0f}->{L[min(j + zoom_win, len(L) - 1)]:.0f} mm "
+                                 f"not covered by a camera move"))
+            i = j + zoom_win
+        else:
+            i += 1
+    for _, m in sorted(probs):
+        fail("camfeel", m)
+    print(f"camfeel: {len(probs)} problems (wiggle: >= {wiggle_n} small reversals; zoom: > {zoom_rate}/frame)")
+
+
+# ------------------------------------------------------------------ dead moments (C14)
+def check_dead(mod, max_gap=60, still=0.004):
+    """something new must START on screen at least every `max_gap` frames: an element appears, a curve starts
+    drawing or an object at rest starts moving, inside the camera frame. Looping ambience (snow, aurora...)
+    doesn't count: list its name prefixes in the scene's QA_AMBIENT."""
+    import bpy
+    from bpy_extras.object_utils import world_to_camera_view
+    scene = bpy.context.scene
+    cam = scene.camera
+    amb = tuple(getattr(mod, "QA_AMBIENT", ()))
+    objs = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE") and not o.name.startswith(amb)
+            and (o.animation_data or (o.type == "CURVE" and o.data.animation_data)
+                 or (o.type == "MESH" and o.data.shape_keys and o.data.shape_keys.animation_data)
+                 or any(p.animation_data for p in _parents(o)))]
+    prev = {}
+    starts = []                                         # frames where something new starts in view
+    for f in range(1, mod.FRAMES + 1):
+        scene.frame_set(f)
+        n = 0
+        for o in objs:
+            M = o.matrix_world
+            sc = max(abs(c) for c in M.to_scale())
+            if o.type == "CURVE":
+                ext = (o.data.bevel_factor_start, o.data.bevel_factor_end)
+            elif o.data.shape_keys:                     # shape-key motion (e.g. a slab flying out of the pit)
+                ext = (sum(k.value for k in o.data.shape_keys.key_blocks), 0.0)
+            else:
+                ext = (0.0, 0.0)
+            m0 = o.active_material
+            if m0 is not None and m0.animation_data:      # fades (e.g. the X-ray reveal)
+                ext = (ext[0] + m0.diffuse_color[3], ext[1])
+            vis = sc > 1e-2 and not o.hide_render and (m0 is None or not m0.animation_data or m0.diffuse_color[3] > 0.02) and (o.type != "CURVE" or ext[1] - ext[0] > 1e-3)
+            st = (M.translation.copy(), sc, ext, vis)
+            if o.name in prev:
+                p0, s0, e0, v0 = prev[o.name]
+                moving = (st[0] - p0).length > still or abs(sc - s0) > 0.02 * max(sc, s0) or \
+                    abs(ext[0] - e0[0]) + abs(ext[1] - e0[1]) > 1e-3
+                was = o.name in _dead_moving
+                if moving and not was and (vis or v0):
+                    from mathutils import Vector
+                    ctr = M @ (sum((Vector(b) for b in o.bound_box), Vector()) / 8)
+                    c = world_to_camera_view(scene, cam, ctr)
+                    if 0 < c.x < 1 and 0 < c.y < 1 and c.z > 0:
+                        n += 1
+                if moving:
+                    _dead_moving.add(o.name)
+                else:
+                    _dead_moving.discard(o.name)
+            prev[o.name] = st
+        if n:
+            starts.append(f)
+    gaps = [(a, b) for a, b in zip([1] + starts, starts + [mod.FRAMES]) if b - a > max_gap]
+    for a, b in gaps:
+        fail("dead", f"nothing new starts on screen from f{a} to f{b} ({(b - a) / mod.FPS:.1f} s): "
+                     f"keep the explained flow moving (C14)")
+    print(f"dead: {len(objs)} story elements, {len(starts)} frames with a new start, longest gap "
+          f"{max([b - a for a, b in zip([1] + starts, starts + [mod.FRAMES])] or [0])} frames")
+
+
+_dead_moving = set()
+
+
 # ------------------------------------------------------------------ rendered frames
 def check_frames(folder, ratio=4.0):
     import glob
@@ -368,7 +507,7 @@ def main():
     ap.add_argument("--audio")
     ap.add_argument("--frames")
     ap.add_argument("--zframes", default="")
-    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide")
+    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead")
     a = ap.parse_args()
     skip = set(a.skip.split(","))
     if a.scene:
@@ -385,6 +524,10 @@ def main():
             check_void(mod)
         if "collide" not in skip:
             check_collide(mod)
+        if "camfeel" not in skip:
+            check_camfeel(mod)
+        if "dead" not in skip:
+            check_dead(mod)
     if a.audio:
         check_audio(a.audio)
     if a.frames:
