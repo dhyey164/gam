@@ -1,0 +1,6 @@
+{
+  "name": "video-review",
+  "version": "0.1.0",
+  "description": "Review a rendered video frame by frame: draw on any frame, add notes, and send precise feedback to Claude",
+  "types": "./types/index.d.ts"
+}
