@@ -51,6 +51,8 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 | C8 | **Grain stays subtle** (≤ 0.015). Rocks, stones and props vary in size, rotation and shape. No obvious clones. | `export_meta` grade; *manual* |
 | C9 | **Fish swim like fish:** a body wave from head to tail, banking into curved turns, speed bursts. No rigid sliding. | `toonreel/swim.py` |
 | C10 | **Seasons and state changes ramp** over ≥ 6 frames, or are hidden by motion. Never a hard single-frame cut unless it is a deliberate story beat. | `check_snaps` (scale) + *manual* |
+| C11 | **People are real figures, never squashed shapes.** Articulated limbs (2-bone arms and legs), real poses for walk, crawl, sit and cheer. Never fake a pose by scaling (sitting = bent hips and knees). Heads must clear the ceiling. | *Manual: still of every pose* |
+| C12 | **Flows come from their physical source.** Cold air only ever comes from outside; it never flows backwards out of a room to make a point. Show flows as curves that draw on and trim off (trim path), plus particles riding them. | *Manual* |
 
 ## Art direction (taste: the defaults for every new video)
 
@@ -59,6 +61,13 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
   saturation 1.12, vignette 0.2, grain ≤ 0.015.
 - **World:** a grounded, real place (a neighbourhood with houses, road, trees, hills) instead of floating islands
   or flat cloud cards. The sky is a gradient with depth.
+- **Opening hook:** start graphic and fast. Example (igloo): overhead 2.5D view with wind gusts sweeping across,
+  snap lens change 10 mm at 0:00 to 35 mm at 0:01, then a drone dive from the sky into an X-ray reveal.
+- **Loop:** the last frame matches the first (same camera, lens, state), so the video loops seamlessly.
+- **Exaggerate the payoffs:** squash and stretch on reveals (a lamp igniting overshoots), shockwave rings, heat
+  lines, glows. Show abstract facts as cute graphics (heat = wavy red noodles bouncing off a wall; a snowflake
+  outside stays perfect = heat didn't escape).
+- **People:** detailed, appealing characters (faces, clothing, hands) at the styled stage; never blobby capsules.
 - **Camera:** one continuous shot (no cuts) that moves through real 3D space: orbits, crane ups and downs,
   low skims across the water, top-downs, a little roll on turns, lens changes (22–40 mm). Not a 2.5D dolly that
   only pushes in and out. Motion is eased, never jerky.

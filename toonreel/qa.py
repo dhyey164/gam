@@ -194,7 +194,7 @@ def check_camera(mod, s, ground_top=0.12, clearance=0.12):
             hits["inside ground"].append(f)
         for o in boxes:
             sc = o.matrix_world.to_scale()
-            if min(abs(sc.x), abs(sc.y), abs(sc.z)) < 1e-3:
+            if min(abs(sc.x), abs(sc.y), abs(sc.z)) < 1e-3 or o.hide_render:   # hidden objects can't be entered visibly
                 continue
             bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
             lo = [min(v[j] for v in bb) - clearance for j in range(3)]
