@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Video review</title>
-<meta name="claude:search" content="A frame-accurate video review room for animation playblasts. Play, scrub and step frame by frame, pause, draw arrows, circles, boxes and pen marks on the frame, and pin a written note to that exact moment. Notes line up on the timeline and are sent to Claude as precise feedback. Looks like a dark editing suite with a vertical player and a notes column.">
+<meta name="claude:search" content="A frame-accurate video review room for animation playblasts. Play, scrub and step frame by frame, pause, draw arrows, circles, boxes and pen marks on the frame, and pin a written note with reference images to that exact moment. Notes line up on the timeline and are sent to Claude as precise feedback. Looks like a dark editing suite with a vertical player and a notes column.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -51,6 +51,13 @@ textarea{width:100%;min-height:84px;resize:vertical;padding:10px;border-radius:1
 .note img{width:64px;border-radius:6px;display:block;background:#000}
 .note b{font-variant-numeric:tabular-nums}
 .note p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.refs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ref{position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#000}
+.ref img{width:100%;height:100%;object-fit:cover;display:block}
+.ref.up{opacity:.5}
+.ref button{position:absolute;top:2px;right:2px;min-height:22px;width:22px;padding:0;border-radius:50%;background:rgba(0,0,0,.7);border:0;font-size:13px;line-height:22px}
+#drop.over{outline:2px dashed var(--acc);outline-offset:4px}
+.note .refs{margin-top:4px}.note .refs img{width:40px;height:40px;object-fit:cover;border-radius:5px;display:block}
 .note button{min-height:32px;padding:0 10px}
 #status{min-height:20px}
 kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 4px}
@@ -88,10 +95,11 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
   </div>
 </section>
 <aside>
-  <div class="card">
+  <div class="card" id="drop">
     <h2 id="nh">Note at f0</h2>
-    <textarea id="txt" placeholder="What should change at this moment?"></textarea>
-    <div class="row"><button id="add" class="go">Add note</button><span class="muted"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span></div>
+    <textarea id="txt" placeholder="What should change at this moment? Paste or drop reference images here too."></textarea>
+    <div class="refs" id="prefs"></div>
+    <div class="row"><button id="add" class="go">Add note</button><button id="attach">Attach image</button><input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden><span class="muted"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span></div>
   </div>
   <div class="card">
     <h2>Notes <span id="count" class="muted"></span></h2>
@@ -222,8 +230,11 @@ function shapeWith(g, s, W, H, lw) {
 }
 function add() {
   const f = fr(), text = $('txt').value.trim(), strokes = pend.frame === f ? pend.strokes : []
-  if (!text && !strokes.length) { status('Type a note or draw on the frame first.'); return }
-  notes.push({id: 'n' + Date.now().toString(36), frame: f, text, strokes, thumb: thumb(strokes)})
+  if (refs.some(r => !r.id && !r.err)) { status('Wait for the images to finish uploading.'); return }
+  const keep = refs.filter(r => r.id).map(({id, name}) => ({id, name}))
+  if (!text && !strokes.length && !keep.length) { status('Type a note, draw on the frame or attach an image first.'); return }
+  notes.push({id: 'n' + Date.now().toString(36), frame: f, text, strokes, refs: keep, thumb: thumb(strokes)})
+  refs = []; showRefs()
   notes.sort((a, b) => a.frame - b.frame)
   pend = {frame: -1, strokes: []}; $('txt').value = ''; save(); ui(); status('')
 }
@@ -232,7 +243,7 @@ function ui() {
   $('count').textContent = notes.length ? '(' + notes.length + ')' : ''
   $('notes').innerHTML = notes.length ? notes.map((n, i) => `<div class="note" data-f="${n.frame}" data-id="${esc(n.id)}">
     ${n.thumb ? `<img src="${esc(n.thumb)}" alt="">` : '<span></span>'}
-    <div><b>${i + 1}. ${ts(n.frame)} · f${n.frame}</b>${n.strokes.length ? ` <span class="muted">${n.strokes.length} mark${n.strokes.length > 1 ? 's' : ''}</span>` : ''}<p>${esc(n.text || '(see drawing)')}</p></div>
+    <div><b>${i + 1}. ${ts(n.frame)} · f${n.frame}</b>${n.strokes.length ? ` <span class="muted">${n.strokes.length} mark${n.strokes.length > 1 ? 's' : ''}</span>` : ''}<p>${esc(n.text || (n.strokes.length ? '(see drawing)' : '(see reference)'))}</p>${(n.refs || []).length ? `<div class="refs">${n.refs.map(r => `<img src="/_blob/${esc(r.id)}" alt="${esc(r.name)}" title="${esc(r.name)}">`).join('')}</div>` : ''}</div>
     <button data-del="${esc(n.id)}" aria-label="Delete note">Delete</button></div>`).join('')
     : '<p class="muted" style="margin:0">No notes yet. Pause on a moment, draw on it, type what should change, then Add note.</p>'
   $('pins').innerHTML = notes.map(n => `<button class="pin" data-f="${n.frame}" style="left:${(n.frame / Math.max(1, meta.frames)) * 100}%" aria-label="Note at frame ${n.frame}"></button>`).join('')
@@ -247,6 +258,33 @@ $('notes').onclick = e => {
 $('pins').onclick = e => { if (e.target.dataset.f) seek(+e.target.dataset.f) }
 function save() { try { localStorage.setItem(KEY(), JSON.stringify(notes)) } catch (e) {} }
 function status(s) { $('status').textContent = s }
+
+// ---------- reference images ----------
+let refs = []   // {key, name, url, id?, err?} attached to the note being written
+let assets = null
+function showRefs() {
+  $('prefs').innerHTML = refs.map(r => `<div class="ref${r.id ? '' : ' up'}" title="${esc(r.err || r.name)}"><img src="${esc(r.url)}" alt="${esc(r.name)}"><button data-k="${r.key}" aria-label="Remove image">×</button></div>`).join('')
+}
+$('prefs').onclick = e => { const k = e.target.dataset.k; if (k) { refs = refs.filter(r => r.key !== k); showRefs() } }
+async function attach(files) {
+  const imgs = [...files].filter(f => /^image\/(png|jpeg|gif|webp)$/.test(f.type))
+  if (!imgs.length) return
+  if (!assets) { status('Image upload is not available in this view (it needs edit access to the page).'); return }
+  for (const f of imgs) {
+    const r = {key: 'k' + Math.random().toString(36).slice(2), name: f.name || 'pasted image', url: URL.createObjectURL(f)}
+    refs.push(r); showRefs(); status('Uploading ' + r.name + '…')
+    try { const up = await assets.upload(f, {type: f.type}); r.id = up.id; status('') }
+    catch (e) { r.err = 'Upload failed: ' + (e.code === 'unsupported_type' ? e.message : e.code || 'error'); refs = refs.filter(x => x !== r); status(r.err) }
+    showRefs()
+  }
+}
+$('attach').onclick = () => $('file').click()
+$('file').onchange = e => { attach(e.target.files); e.target.value = '' }
+$('txt').addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); attach(fs) } })
+const dz = $('drop')
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over') })
+dz.addEventListener('dragleave', () => dz.classList.remove('over'))
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); attach(e.dataTransfer.files) })
 
 // ---------- feedback ----------
 const pct = n => Math.round(n * 100) + '%'
@@ -263,7 +301,7 @@ function describe(s) {
 }
 function asText(id) {
   const head = `Video review of ${meta.name} (${notes.length} note${notes.length > 1 ? 's' : ''})` + (id ? ` · review id ${id}` : '') + '. Positions are % of frame width/height from the top-left.'
-  return [head, ...notes.map((n, i) => `${i + 1}. ${ts(n.frame)} · frame ${n.frame}: ${n.text || '(see drawing)'}` + n.strokes.map(s => `\n   - ${describe(s)}`).join(''))].join('\n')
+  return [head, ...notes.map((n, i) => `${i + 1}. ${ts(n.frame)} · frame ${n.frame}: ${n.text || (n.strokes.length ? '(see drawing)' : '(see reference)')}` + n.strokes.map(s => `\n   - ${describe(s)}`).join('') + (n.refs || []).map(r => `\n   - reference image "${r.name}": asset ${r.id}`).join(''))].join('\n')
 }
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(asText()); status('Copied. Paste it into the chat.') } catch (e) { status('Copy was blocked here.') }
@@ -274,7 +312,7 @@ $('send').onclick = async () => {
   const id = 'r' + Date.now().toString(36)
   try {
     if (db) await db.doc('reviews/' + id).set({video: meta.name, fps: meta.fps, frames: meta.frames, width: meta.width, height: meta.height,
-      sentAt: Date.now(), notes: notes.map(({id, frame, text, strokes}) => ({id, frame, text, strokes}))})
+      sentAt: Date.now(), notes: notes.map(({id, frame, text, strokes, refs}) => ({id, frame, text, strokes, refs: refs || []}))})
   } catch (e) { status('Could not save the drawings (' + (e.code || e.message || 'error') + '). Use Copy as text.'); $('send').disabled = false; return }
   let text = asText(db ? id : '')
   if (new TextEncoder().encode(text).length > 3900) text = text.slice(0, 3600) + `\n… (full notes with drawings saved as review ${id})`
@@ -318,6 +356,7 @@ fetch('review.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(m =>
 if (window.claude) {
   claude.use('db').then(x => db = x).catch(() => {})
   claude.use('comments').then(x => comments = x).catch(() => {})
+  claude.use('assets').then(x => assets = x).catch(() => {})
 }
 ui()
 }

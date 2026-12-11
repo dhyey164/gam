@@ -88,7 +88,8 @@ in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) li
   `publish_files` index.html + video.mp4 + review.json to that slug. Send the owner the page link.
 - **When feedback arrives** (a "Send to Claude" comment naming a review id): `db_get` `reviews/<id>` for the notes
   (frame, text, strokes with 0..1 points), render annotated full-res frames with
-  `tools/video-review-mod/scripts/annotate.py` from the source video, look at each, log the corrections here, apply.
+  `tools/video-review-mod/scripts/annotate.py` from the source video, look at each, log the corrections here, apply
+  Notes may carry `refs` (reference images the owner attached): read each with `read_asset` by its id and match it.
 
 ## Workflow notes
 
