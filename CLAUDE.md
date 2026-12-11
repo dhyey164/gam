@@ -79,6 +79,17 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 - **Format:** 1080×1920, 30 fps, about 30 s. Big readable label chips. Narration-driven beats.
 - **Reference:** `docs/koi_design_bible/` (palette, materials, lighting, camera language).
 
+## Video review loop
+
+The owner reviews renders in the **Video review** page (artifact slug `ae4b01b9-30de-4834-8613-e54e1c72c11c`, source
+in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) links it.
+
+- **Load a video:** copy it to `tools/video-review/video.mp4`, write `review.json` (`name`, `fps`, `frames`), then
+  `publish_files` index.html + video.mp4 + review.json to that slug. Send the owner the page link.
+- **When feedback arrives** (a "Send to Claude" comment naming a review id): `db_get` `reviews/<id>` for the notes
+  (frame, text, strokes with 0..1 points), render annotated full-res frames with
+  `tools/video-review-mod/scripts/annotate.py` from the source video, look at each, log the corrections here, apply.
+
 ## Workflow notes
 
 - The owner has **Blender 5.2** installed locally (Windows, DESKTOP-NHT2I6N). Keep scene scripts 5.2-compatible and

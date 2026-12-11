@@ -1,14 +1,10 @@
 # video-review
 
-A Claude Code mod for giving precise feedback on a rendered video.
+Opens the **Video review** page (a claude.ai artifact, see `tools/video-review/`) from Claude Code.
 
-`/video-review [path.mp4]` opens a pane with the video (the newest `out/*/*.mp4` if no path is given).
+- `/video-review` opens a pane with a link to the page and a **Load newest render** button.
+- `/video-review out/<project>/<file>.mp4` asks Claude to load that video into the page.
 
-- Scrub with the buttons or hotkeys: `[` / `]` one second, `,` / `.` one frame, `p` play/pause.
-- Draw on the paused frame (desktop and mobile app): pen, arrow, circle or box, in five colours. `u` undoes, `c` clears.
-- Type what should change and press **Add note**. Notes are listed by timestamp; click one to jump back to it.
-- **Send feedback to Claude** writes full-resolution annotated frames and `feedback.md` to
-  `<video folder>/review/<timestamp>/` and submits a message listing each note with its time, frame number,
-  your text and a description of every mark (tool, colour, position in % of the frame).
-
-Needs `ffmpeg`, `ffprobe` and `python3` with Pillow on the machine Claude Code runs on.
+In the page: play, scrub, step frame by frame, draw (pen, arrow, circle, box) on a paused frame, pin notes to
+exact frames, then **Send to Claude**. The notes and drawings are saved in the page's database and Claude is
+woken with a summary; it renders annotated full-resolution frames from the source video and applies the fixes.
