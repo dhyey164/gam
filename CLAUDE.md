@@ -98,6 +98,9 @@ in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) li
   (frame, text, strokes with 0..1 points), render annotated full-res frames with
   `tools/video-review-mod/scripts/annotate.py` from the source video, and look at each. Notes may carry `refs`
   (reference images the owner attached): read each with `read_asset` by its id and match it.
+  A note may also carry a time range (`start`, `end` frames, e.g. 00:00–00:05): the issue spans that whole
+  stretch. Look at its first, middle and last frames (and play it), not just `frame`, which is where any
+  drawing was made.
 - **Every review note becomes a standing rule for all future videos**, not just a fix for this one. Before you
   apply a review:
   1. Write each note as a general rule here: a new C-row in the checklist (a bug never to ship again) or a line

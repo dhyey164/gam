@@ -38,6 +38,13 @@ video{object-fit:fill;background:#000}
 #fill{position:absolute;left:0;top:18px;height:8px;border-radius:4px;background:var(--ink);width:0}
 #head{position:absolute;top:8px;width:4px;height:28px;margin-left:-2px;border-radius:2px;background:var(--ink)}
 .pin{position:absolute;top:0;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--acc);border:2px solid var(--bg);padding:0;min-height:0}
+.band{position:absolute;top:17px;height:10px;border-radius:3px;background:rgba(255,59,59,.45);pointer-events:none}
+#rng{position:absolute;top:11px;height:22px;border:2px solid #ffd400;background:rgba(255,212,0,.25);border-radius:5px;pointer-events:none;display:none}
+#rng::before,#rng::after{content:"";position:absolute;top:-4px;width:6px;height:26px;background:#ffd400;border-radius:2px}
+#rng::before{left:-4px}#rng::after{right:-4px}
+#rangerow .lab{font-variant-numeric:tabular-nums}
+#rangerow .lab.set{color:#ffd400;font-weight:600}
+.note .rtag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:rgba(255,212,0,.18);color:#ffd400;font-size:12px}
 .sw{width:32px;min-height:32px;padding:0;border-radius:50%;border:2px solid transparent}
 .sw.on{border-color:var(--ink);outline:2px solid var(--bg);outline-offset:-4px}
 aside{display:flex;flex-direction:column;gap:12px}
@@ -73,7 +80,13 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     <canvas id="ink"></canvas>
     <div id="hint">Pause, then draw on the frame</div>
   </div></div>
-  <div id="bar"><div id="track"></div><div id="fill"></div><div id="pins"></div><div id="head"></div></div>
+  <div id="bar"><div id="track"></div><div id="fill"></div><div id="bands"></div><div id="rng"></div><div id="pins"></div><div id="head"></div></div>
+  <div class="row" id="rangerow">
+    <button id="rin" title="Start the range at this frame ( I )">Mark in</button>
+    <button id="rout" title="End the range at this frame ( O )">Mark out</button>
+    <span class="lab muted" id="rlab">No range. Mark in and out, or Shift + drag on the timeline.</span>
+    <button id="rclr" title="Clear the range ( Esc )" hidden>Clear range</button>
+  </div>
   <div class="row">
     <button id="b1s" title="Back 1 second ( [ )">−1s</button>
     <button id="b1f" title="Back 1 frame ( , )">−1f</button>
@@ -91,7 +104,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     <span style="width:6px"></span>
     <span id="colors" class="row" style="margin:0"></span>
     <span style="width:6px"></span>
-    <button id="undo" title="Undo ( u )">Undo</button><button id="clear">Clear</button>
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button><button id="clear">Clear</button>
   </div>
 </section>
 <aside>
@@ -107,7 +120,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     <div class="row"><button id="send" class="go" disabled>Send to Claude</button><button id="copy">Copy as text</button></div>
     <div id="status" class="muted"></div>
   </div>
-  <p class="muted">Keys: <kbd>space</kbd> play · <kbd>,</kbd> <kbd>.</kbd> frame · <kbd>[</kbd> <kbd>]</kbd> second · <kbd>u</kbd> undo</p>
+  <p class="muted">Keys: <kbd>space</kbd> play · <kbd>,</kbd> <kbd>.</kbd> frame · <kbd>[</kbd> <kbd>]</kbd> second · <kbd>I</kbd> <kbd>O</kbd> range in/out · <kbd>Shift</kbd>+drag timeline = range · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo</p>
 </aside>
 </main>
 <script>
@@ -120,12 +133,28 @@ let tool = 'circle', color = COLORS[0][0]
 let notes = []          // {id, frame, text, strokes, thumb}
 let pend = {frame:-1, strokes:[]}  // marks drawn but not yet in a note
 let drag = null, db = null, comments = null
+let range = null        // {a, b}: frames of the range being marked (inclusive)
+let hist = [], fut = [] // undo / redo: snapshots of {notes, pend, range}
 const KEY = () => 'vreview:' + meta.name
 
 const fr = () => Math.min(meta.frames - 1, Math.max(0, Math.floor(v.currentTime * meta.fps + 1e-4)))
 const ts = f => { const s = f / meta.fps; return String(Math.floor(s/60)).padStart(2,'0') + ':' + (s%60).toFixed(2).padStart(5,'0') }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const seek = f => { v.pause(); f = Math.max(0, Math.min(meta.frames - 1, Math.round(f))); v.currentTime = (f + 0.5) / meta.fps; tick() }
+const span = n => n.end != null ? ts(n.start) + '–' + ts(n.end) + ' · f' + n.start + '–f' + n.end : ts(n.frame) + ' · f' + n.frame
+
+// ---------- undo / redo (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y) ----------
+const snap = () => JSON.stringify({notes, pend, range})
+function commit(at) { hist.push({s: snap(), at: at == null ? fr() : at}); if (hist.length > 200) hist.shift(); fut = []; undoUi() }
+function restore(from, to, word) {
+  if (!from.length) { status('Nothing to ' + word + '.'); return }
+  const x = from.pop(); to.push({s: snap(), at: x.at})
+  const o = JSON.parse(x.s); notes = o.notes; pend = o.pend; range = o.range
+  save(); ui(); if (x.at !== fr() && x.at >= 0) seek(x.at)
+  status(word === 'undo' ? 'Undone.' : 'Redone.'); undoUi()
+}
+const undo = () => restore(hist, fut, "undo"), redo = () => restore(fut, hist, "redo")
+function undoUi() { $('undo').disabled = !hist.length; $('redo').disabled = !fut.length }
 
 // ---------- drawing ----------
 function size() {
@@ -147,6 +176,7 @@ function pt(e) { const r = ink.getBoundingClientRect(); return [Math.min(1, Math
 ink.addEventListener('pointerdown', e => {
   if (e.button !== 0) return
   v.pause(); ink.setPointerCapture(e.pointerId)
+  commit()
   if (pend.frame !== fr()) pend = {frame: fr(), strokes: pend.frame === fr() ? pend.strokes : []}
   drag = {tool, color, points: [pt(e)]}; redraw()
 })
@@ -173,10 +203,11 @@ function tick() {
   $('time').textContent = ts(f) + ' · f' + f + ' / ' + ts(meta.frames)
   const pct = d ? (v.currentTime / d) * 100 : 0
   $('fill').style.width = pct + '%'; $('head').style.left = pct + '%'
-  $('nh').textContent = 'Note at ' + ts(f) + ' · f' + f
+  $('nh').textContent = range ? 'Note for ' + span({start: range.a, end: range.b}) : 'Note at ' + ts(f) + ' · f' + f
+  if (range && !v.paused && $('loop').classList.contains('on') && (f > range.b || f < range.a)) v.currentTime = (range.a + 0.5) / meta.fps
   $('play').textContent = v.paused ? 'Play' : 'Pause'
   $('hint').style.display = v.paused && !shown().length ? '' : 'none'
-  document.querySelectorAll('.note').forEach(el => el.classList.toggle('cur', +el.dataset.f === f))
+  document.querySelectorAll('.note').forEach(el => el.classList.toggle('cur', el.dataset.e ? f >= +el.dataset.s && f <= +el.dataset.e : +el.dataset.f === f))
   redraw()
 }
 const loopF = () => { tick(); if (!v.paused) (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(loopF) : requestAnimationFrame(loopF)) }
@@ -187,28 +218,72 @@ $('b1f').onclick = () => seek(fr() - 1); $('f1f').onclick = () => seek(fr() + 1)
 $('b1s').onclick = () => seek(fr() - meta.fps); $('f1s').onclick = () => seek(fr() + meta.fps)
 $('speed').onchange = e => v.playbackRate = +e.target.value
 $('loop').onclick = e => e.target.classList.toggle('on')
-let scrub = false
-const barTo = e => { const r = $('bar').getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * meta.frames) }
-$('bar').addEventListener('pointerdown', e => { if (e.target.classList.contains('pin')) return; scrub = true; $('bar').setPointerCapture(e.pointerId); barTo(e) })
-$('bar').addEventListener('pointermove', e => scrub && barTo(e))
-$('bar').addEventListener('pointerup', () => scrub = false)
+let scrub = false, rdrag = null
+const barF = e => { const r = $('bar').getBoundingClientRect(), x = e.clientX - r.left
+  if (x < 6) return 0; if (x > r.width - 6) return meta.frames - 1                  // snap to the ends
+  return Math.max(0, Math.min(meta.frames - 1, Math.round((x / r.width) * meta.frames))) }
+const barTo = e => seek(barF(e))
+const barX = f => (f / Math.max(1, meta.frames)) * $('bar').getBoundingClientRect().width
+$('bar').addEventListener('pointerdown', e => {
+  if (e.target.classList.contains('pin')) return
+  $('bar').setPointerCapture(e.pointerId)
+  const x = e.clientX - $('bar').getBoundingClientRect().left
+  const edge = range && (Math.abs(x - barX(range.a)) < 10 ? 'a' : Math.abs(x - barX(range.b + 1)) < 10 ? 'b' : null)
+  if (e.shiftKey || edge) {                     // mark a range (Shift + drag), or drag one of its edges
+    commit(); const f = barF(e)
+    rdrag = edge ? {fix: edge === 'a' ? range.b : range.a} : {fix: f}
+    setRange(rdrag.fix, f, false); seek(f); return
+  }
+  scrub = true; barTo(e)
+})
+$('bar').addEventListener('pointermove', e => {
+  if (rdrag) { const f = barF(e); setRange(rdrag.fix, f, false); seek(f) }
+  else if (scrub) barTo(e)
+})
+$('bar').addEventListener('pointerup', () => { scrub = false; rdrag = null })
+
+// ---------- range (an issue that spans time, e.g. 00:00–00:05) ----------
+function setRange(a, b, record = true) {
+  if (record) commit()
+  if (a == null) range = null
+  else range = {a: Math.min(a, b), b: Math.max(a, b)}
+  ui()
+}
+$('rin').onclick = () => setRange(fr(), range ? Math.max(range.b, fr()) : Math.min(meta.frames - 1, fr() + meta.fps * 5))
+$('rout').onclick = () => setRange(range ? Math.min(range.a, fr()) : Math.max(0, fr() - meta.fps * 5), fr())
+$('rclr').onclick = () => setRange(null)
+function rangeUi() {
+  const W = Math.max(1, meta.frames)
+  $('rng').style.display = range ? 'block' : 'none'
+  if (range) { $('rng').style.left = (range.a / W) * 100 + '%'; $('rng').style.width = ((range.b + 1 - range.a) / W) * 100 + '%' }
+  $('rlab').textContent = range ? 'Range ' + span({start: range.a, end: range.b}) + ' (' + ((range.b + 1 - range.a) / meta.fps).toFixed(2) + ' s). The next note covers it; play loops inside it.'
+    : 'No range. Mark in and out, or Shift + drag on the timeline.'
+  $('rlab').classList.toggle('set', !!range); $('rclr').hidden = !range
+  $('bands').innerHTML = notes.filter(n => n.end != null).map(n => `<div class="band" style="left:${(n.start / W) * 100}%;width:${((n.end + 1 - n.start) / W) * 100}%"></div>`).join('')
+}
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add() } return }
-  const k = e.key
+  if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add() } return }   // text keeps its own Ctrl+Z
+  const k = e.key, mod = e.ctrlKey || e.metaKey
+  if (mod && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return }
+  if (mod && k.toLowerCase() === 'y') { e.preventDefault(); redo(); return }
+  if (mod || e.altKey) return
   if (k === ' ') { e.preventDefault(); $('play').click() }
   else if (k === ',' || k === 'ArrowLeft') seek(fr() - (e.shiftKey ? meta.fps : 1))
   else if (k === '.' || k === 'ArrowRight') seek(fr() + (e.shiftKey ? meta.fps : 1))
   else if (k === '[') seek(fr() - meta.fps)
   else if (k === ']') seek(fr() + meta.fps)
-  else if (k === 'u') $('undo').click()
+  else if (k === 'u') undo()
+  else if (k === 'i' || k === 'I') $('rin').click()
+  else if (k === 'o' || k === 'O') $('rout').click()
+  else if (k === 'Escape' && range) setRange(null)
 })
 
 // ---------- tools ----------
 $('colors').innerHTML = COLORS.map(([c, n], i) => `<button class="sw${i ? '' : ' on'}" data-c="${c}" style="background:${c}" aria-label="${n}"></button>`).join('')
 $('colors').onclick = e => { const c = e.target.dataset.c; if (!c) return; color = c; document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === c)) }
 $('tools').addEventListener('click', e => { const t = e.target.dataset.t; if (!t) return; tool = t; document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t)) })
-$('undo').onclick = () => { if (pend.frame === fr()) pend.strokes.pop(); redraw(); ui() }
-$('clear').onclick = () => { if (pend.frame === fr()) pend.strokes = []; redraw(); ui() }
+$('undo').onclick = undo; $('redo').onclick = redo
+$('clear').onclick = () => { if (pend.frame !== fr() || !pend.strokes.length) return; commit(); pend.strokes = []; redraw(); ui() }
 
 // ---------- notes ----------
 function thumb(strokes) {
@@ -232,18 +307,26 @@ function add() {
   const f = fr(), text = $('txt').value.trim(), strokes = pend.frame === f ? pend.strokes : []
   if (refs.some(r => !r.id && !r.err)) { status('Wait for the images to finish uploading.'); return }
   const keep = refs.filter(r => r.id).map(({id, name}) => ({id, name}))
-  if (!text && !strokes.length && !keep.length) { status('Type a note, draw on the frame or attach an image first.'); return }
-  notes.push({id: 'n' + Date.now().toString(36), frame: f, text, strokes, refs: keep, thumb: thumb(strokes)})
+  if (!text && !strokes.length && !keep.length && !range) { status('Type a note, draw on the frame, mark a range or attach an image first.'); return }
+  commit()
+  const n = {id: 'n' + Date.now().toString(36), frame: f, text, strokes, refs: keep, thumb: thumb(strokes)}
+  if (range) {
+    n.start = range.a; n.end = range.b
+    if (!strokes.length && (f < range.a || f > range.b)) n.frame = range.a   // drawings stay on the frame they were made on
+    range = null
+  }
+  notes.push(n)
   refs = []; showRefs()
-  notes.sort((a, b) => a.frame - b.frame)
+  notes.sort((a, b) => (a.start ?? a.frame) - (b.start ?? b.frame))
   pend = {frame: -1, strokes: []}; $('txt').value = ''; save(); ui(); status('')
 }
 $('add').onclick = add
 function ui() {
   $('count').textContent = notes.length ? '(' + notes.length + ')' : ''
-  $('notes').innerHTML = notes.length ? notes.map((n, i) => `<div class="note" data-f="${n.frame}" data-id="${esc(n.id)}">
+  rangeUi(); undoUi()
+  $('notes').innerHTML = notes.length ? notes.map((n, i) => `<div class="note" data-f="${n.frame}"${n.end != null ? ` data-s="${n.start}" data-e="${n.end}"` : ''} data-id="${esc(n.id)}">
     ${n.thumb ? `<img src="${esc(n.thumb)}" alt="">` : '<span></span>'}
-    <div><b>${i + 1}. ${ts(n.frame)} · f${n.frame}</b>${n.strokes.length ? ` <span class="muted">${n.strokes.length} mark${n.strokes.length > 1 ? 's' : ''}</span>` : ''}<p>${esc(n.text || (n.strokes.length ? '(see drawing)' : '(see reference)'))}</p>${(n.refs || []).length ? `<div class="refs">${n.refs.map(r => `<img src="/_blob/${esc(r.id)}" alt="${esc(r.name)}" title="${esc(r.name)}">`).join('')}</div>` : ''}</div>
+    <div><b>${i + 1}. ${span(n)}</b>${n.end != null ? `<span class="rtag">range ${((n.end + 1 - n.start) / meta.fps).toFixed(1)} s</span>` : ''}${n.strokes.length ? ` <span class="muted">${n.strokes.length} mark${n.strokes.length > 1 ? 's' : ''}${n.end != null ? ' at f' + n.frame : ''}</span>` : ''}<p>${esc(n.text || (n.strokes.length ? '(see drawing)' : n.end != null ? '(issue in this range)' : '(see reference)'))}</p>${(n.refs || []).length ? `<div class="refs">${n.refs.map(r => `<img src="/_blob/${esc(r.id)}" alt="${esc(r.name)}" title="${esc(r.name)}">`).join('')}</div>` : ''}</div>
     <button data-del="${esc(n.id)}" aria-label="Delete note">Delete</button></div>`).join('')
     : '<p class="muted" style="margin:0">No notes yet. Pause on a moment, draw on it, type what should change, then Add note.</p>'
   $('pins').innerHTML = notes.map(n => `<button class="pin" data-f="${n.frame}" style="left:${(n.frame / Math.max(1, meta.frames)) * 100}%" aria-label="Note at frame ${n.frame}"></button>`).join('')
@@ -252,7 +335,7 @@ function ui() {
 }
 $('notes').onclick = e => {
   const del = e.target.dataset.del
-  if (del) { notes = notes.filter(n => n.id !== del); save(); ui(); return }
+  if (del) { commit(); notes = notes.filter(n => n.id !== del); save(); ui(); return }
   const row = e.target.closest('.note'); if (row) seek(+row.dataset.f)
 }
 $('pins').onclick = e => { if (e.target.dataset.f) seek(+e.target.dataset.f) }
@@ -300,8 +383,9 @@ function describe(s) {
   return `${c} ${s.tool === 'pen' ? 'pen mark over' : s.tool + ' around'} ${where(s.tool === 'pen' ? s.points : [a, b])}`
 }
 function asText(id) {
-  const head = `Video review of ${meta.name} (${notes.length} note${notes.length > 1 ? 's' : ''})` + (id ? ` · review id ${id}` : '') + '. Positions are % of frame width/height from the top-left.'
-  return [head, ...notes.map((n, i) => `${i + 1}. ${ts(n.frame)} · frame ${n.frame}: ${n.text || (n.strokes.length ? '(see drawing)' : '(see reference)')}` + n.strokes.map(s => `\n   - ${describe(s)}`).join('') + (n.refs || []).map(r => `\n   - reference image "${r.name}": asset ${r.id}`).join(''))].join('\n')
+  const head = `Video review of ${meta.name} (${notes.length} note${notes.length === 1 ? '' : 's'})` + (id ? ` · review id ${id}` : '') + '. Positions are % of frame width/height from the top-left.'
+  return [head, ...notes.map((n, i) => `${i + 1}. ` + (n.end != null ? `RANGE ${ts(n.start)}–${ts(n.end)} · frames ${n.start}–${n.end}` : `${ts(n.frame)} · frame ${n.frame}`) +
+    `: ${n.text || (n.strokes.length ? '(see drawing)' : n.end != null ? '(issue in this range)' : '(see reference)')}` + (n.end != null && n.strokes.length ? `\n   - drawn on frame ${n.frame}` : '') + n.strokes.map(s => `\n   - ${describe(s)}`).join('') + (n.refs || []).map(r => `\n   - reference image "${r.name}": asset ${r.id}`).join(''))].join('\n')
 }
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(asText()); status('Copied. Paste it into the chat.') } catch (e) { status('Copy was blocked here.') }
@@ -312,7 +396,7 @@ $('send').onclick = async () => {
   const id = 'r' + Date.now().toString(36)
   try {
     if (db) await db.doc('reviews/' + id).set({video: meta.name, fps: meta.fps, frames: meta.frames, width: meta.width, height: meta.height,
-      sentAt: Date.now(), notes: notes.map(({id, frame, text, strokes, refs}) => ({id, frame, text, strokes, refs: refs || []}))})
+      sentAt: Date.now(), notes: notes.map(({id, frame, start, end, text, strokes, refs}) => ({id, frame, ...(end != null ? {start, end} : {}), text, strokes, refs: refs || []}))})
   } catch (e) { status('Could not save the drawings (' + (e.code || e.message || 'error') + '). Use Copy as text.'); $('send').disabled = false; return }
   let text = asText(db ? id : '')
   if (new TextEncoder().encode(text).length > 3900) text = text.slice(0, 3600) + `\n… (full notes with drawings saved as review ${id})`
@@ -320,7 +404,7 @@ $('send').onclick = async () => {
     if (!comments || (await comments.canSendToClaude()) !== 'available') throw {code: 'off'}
     const anchor = await comments.anchorFor($('notes'))
     await comments.sendToClaude({anchor, text})
-    notes = []; save(); ui(); status('Sent to Claude. Its reply arrives in the chat.')
+    commit(); notes = []; save(); ui(); status('Sent to Claude. Its reply arrives in the chat.')
   } catch (e) {
     $('send').disabled = false
     status(e.code === 'consent_required' ? 'Allow the page to comment as you, then press Send again.' :
