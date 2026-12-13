@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "voicestudio": {
+      "commit": "a9855fc026b9344b87f33d2ed39dc3a520329451",
+      "computedHash": "6be5d454355930839c1b2636f64199ce4087dc8e0243da74bd1fc5b90918932a",
+      "installMode": "copy",
+      "skillPath": "skills/voicestudio/SKILL.md",
+      "source": "debpalash/VoiceStudio",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
