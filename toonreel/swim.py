@@ -31,14 +31,59 @@ def rig_bend(root, L):
     return parts
 
 
+SPINE = [f"spine_{i:02d}" for i in range(1, 8)]      # bone names of rigged koi (library char_koi_*)
+TAIL_BONES = ("tail_top", "tail_mid", "tail_bot")
+
+
+def _is_rig(root):
+    return root.type == "ARMATURE" and all(b in root.pose.bones for b in SPINE)
+
+
+def _key_rig(root, L, f, k, wag, phase, amp=0.0):
+    """Rigged koi: the same bend and wag as the modifier path, as bone yaws. Head bone stays straight
+    (bend origin ahead of centre), each body bone turns by curvature x its length, the tail lobes wag
+    with a small lag between them, the fins flutter."""
+    pb = root.pose.bones
+    n_sp = len(SPINE) - 1
+    for n, name in enumerate(SPINE[1:], 1):
+        ln = pb[name].bone.length
+        # travelling wave head -> tail on top of the path curve: amplitude grows toward the tail, each bone
+        # lags the one in front, so the body ripples instead of hinging
+        wave = 0.32 * amp * (n / n_sp) ** 1.6 * math.sin(phase - 0.55 * (n_sp - n))
+        _key_bone(pb[name], f, (0.0, 0.0, -k * ln - wave))
+    for n, name in enumerate(TAIL_BONES):
+        if name in pb:
+            _key_bone(pb[name], f, (0.0, 0.0, -amp * 0.8 * math.sin(phase - 0.6 - 0.25 * n)))
+    for side, sg in (("L", 1), ("R", -1)):
+        if "pec_1." + side in pb:
+            _key_bone(pb["pec_1." + side], f, (sg * 0.1 * math.sin(phase * 2), 0.0, 0.1 + 0.08 * math.sin(phase - 1)))
+            _key_bone(pb["pec_2." + side], f, (sg * 0.15 * math.sin(phase * 2 - 0.9), 0.0, 0.08))
+    if "dorsal_2" in pb:
+        _key_bone(pb["dorsal_2"], f, (0.0, 0.0, -0.5 * amp * math.sin(phase - 1.2)))
+
+
+def _key_bone(pb, f, rot):
+    pb.rotation_mode = "XYZ"
+    key(pb, "rotation_euler", f, rot, "LINEAR")
+
+
 def _key_lin(obj, path, f, value):
     key(obj, path, f, value, "LINEAR")
 
 
 def animate_fish(root, piv, L, f0, f1, pos_fn, vis_fn, speed_fn, seed=0, period=12.0, step=2, max_bank=0.4,
                  max_pitch=0.3):
-    """pos_fn(f)->Vector, vis_fn(f)->scale tuple, speed_fn(f)->relative speed (1 = cruise)"""
-    parts = rig_bend(root, L)
+    """pos_fn(f)->Vector, vis_fn(f)->scale tuple, speed_fn(f)->relative speed (1 = cruise).
+    root is either a koi.py-style empty with mesh children (piv = tail pivot) or a rigged koi armature
+    from the asset library (piv = None): the rig gets bone keys instead of Bend modifiers."""
+    rigged = _is_rig(root)
+    if rigged and root.animation_data:
+        for tr in root.animation_data.nla_tracks:      # the library's own actions must not add on top
+            tr.mute = True
+    parts = [] if rigged else rig_bend(root, L)
+    if rigged:
+        step = 1          # the wag period is ~8-12 frames: keys every 2 frames turn the sine into a zig-zag
+        max_bank = min(max_bank, 0.25)   # long fins exaggerate the roll: rigged koi bank less
     fr = list(range(f0 - 3, f1 + 4))
     P = {f: Vector(pos_fn(f)) for f in fr}
     # heading from the path (unwrapped), smoothed
@@ -58,7 +103,8 @@ def animate_fish(root, piv, L, f0, f1, pos_fn, vis_fn, speed_fn, seed=0, period=
     ks = [f for f in fr[1:-1]]
     sy = {}
     for f in ks:
-        win = [yaw[g] for g in range(f - 2, f + 3) if g in yaw]
+        r = 4 if rigged else 2      # rigs: wider window, so banking and turns ease in instead of twitching
+        win = [yaw[g] for g in range(f - r, f + r + 1) if g in yaw]
         sy[f] = sum(win) / len(win)
     ph = (seed * 1.7) % math.tau
     phase = {}
@@ -80,6 +126,9 @@ def animate_fish(root, piv, L, f0, f1, pos_fn, vis_fn, speed_fn, seed=0, period=
         _key_lin(root, "location", f, tuple(p))
         _key_lin(root, "rotation_euler", f, (roll, pitch, sy[f]))
         _key_lin(root, "scale", f, tuple(vis_fn(f)))
+        if rigged:
+            _key_rig(root, L, f, k, amp * math.sin(phase[f]), phase[f], amp)
+            continue
         for ob, ext in parts:
             ob.modifiers["Bend"].angle = k * ext
             ob.keyframe_insert('modifiers["Bend"].angle', frame=f)
