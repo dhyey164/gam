@@ -15,8 +15,9 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
-FONT = "/usr/share/fonts/opentype/inter/InterDisplay-ExtraBold.otf"
-FONT_BLACK = "/usr/share/fonts/opentype/inter/InterDisplay-Black.otf"
+_FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "fonts")   # bundled: works on Windows too
+FONT = os.path.join(_FONTS, "InterDisplay-ExtraBold.otf")
+FONT_BLACK = os.path.join(_FONTS, "InterDisplay-Black.otf")
 INK = (28, 27, 34)
 ORANGE = (244, 166, 52)
 
