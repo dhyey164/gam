@@ -1,0 +1,409 @@
+{
+ "take": "playful-A",
+ "generation_id": "StBxT6ZWGfwcDRDsxvg0",
+ "voice": "Ryan",
+ "model": "eleven_v4",
+ "duration": 30.72,
+ "words": [
+  {
+   "word": "This",
+   "start": 0.08,
+   "end": 0.32
+  },
+  {
+   "word": "backyard",
+   "start": 0.4,
+   "end": 0.8
+  },
+  {
+   "word": "pond",
+   "start": 0.96,
+   "end": 1.2
+  },
+  {
+   "word": "is",
+   "start": 1.32,
+   "end": 1.44
+  },
+  {
+   "word": "one",
+   "start": 1.52,
+   "end": 1.68
+  },
+  {
+   "word": "mile",
+   "start": 1.76,
+   "end": 2.0
+  },
+  {
+   "word": "deep!",
+   "start": 2.16,
+   "end": 2.76
+  },
+  {
+   "word": "Something",
+   "start": 3.12,
+   "end": 3.52
+  },
+  {
+   "word": "lives",
+   "start": 3.6,
+   "end": 3.84
+  },
+  {
+   "word": "down",
+   "start": 3.96,
+   "end": 4.08
+  },
+  {
+   "word": "there...",
+   "start": 4.16,
+   "end": 4.68
+  },
+  {
+   "word": "Ten",
+   "start": 5.093,
+   "end": 5.12
+  },
+  {
+   "word": "meters",
+   "start": 5.28,
+   "end": 5.52
+  },
+  {
+   "word": "down,",
+   "start": 5.6,
+   "end": 5.96
+  },
+  {
+   "word": "the",
+   "start": 6.0,
+   "end": 6.16
+  },
+  {
+   "word": "pressure",
+   "start": 6.36,
+   "end": 6.56
+  },
+  {
+   "word": "already",
+   "start": 6.64,
+   "end": 7.12
+  },
+  {
+   "word": "doubles!",
+   "start": 7.16,
+   "end": 8.0
+  },
+  {
+   "word": "By",
+   "start": 8.12,
+   "end": 8.24
+  },
+  {
+   "word": "200",
+   "start": 8.32,
+   "end": 8.4
+  },
+  {
+   "word": "meters,",
+   "start": 8.48,
+   "end": 9.28
+  },
+  {
+   "word": "almost",
+   "start": 9.36,
+   "end": 9.68
+  },
+  {
+   "word": "all",
+   "start": 9.76,
+   "end": 9.92
+  },
+  {
+   "word": "the",
+   "start": 10.0,
+   "end": 10.08
+  },
+  {
+   "word": "sunlight",
+   "start": 10.2,
+   "end": 10.48
+  },
+  {
+   "word": "is",
+   "start": 10.56,
+   "end": 10.64
+  },
+  {
+   "word": "gone.",
+   "start": 10.8,
+   "end": 11.36
+  },
+  {
+   "word": "Then",
+   "start": 11.44,
+   "end": 11.6
+  },
+  {
+   "word": "the",
+   "start": 11.68,
+   "end": 11.76
+  },
+  {
+   "word": "temperature",
+   "start": 12.0,
+   "end": 12.24
+  },
+  {
+   "word": "stops",
+   "start": 12.4,
+   "end": 12.56
+  },
+  {
+   "word": "changing:",
+   "start": 12.64,
+   "end": 13.36
+  },
+  {
+   "word": "just",
+   "start": 13.44,
+   "end": 13.52
+  },
+  {
+   "word": "under",
+   "start": 13.6,
+   "end": 13.92
+  },
+  {
+   "word": "four",
+   "start": 14.0,
+   "end": 14.08
+  },
+  {
+   "word": "degrees,",
+   "start": 14.16,
+   "end": 14.88
+  },
+  {
+   "word": "all",
+   "start": 14.96,
+   "end": 15.04
+  },
+  {
+   "word": "year.",
+   "start": 15.2,
+   "end": 15.76
+  },
+  {
+   "word": "A",
+   "start": 15.84,
+   "end": 16.0
+  },
+  {
+   "word": "pebble",
+   "start": 16.08,
+   "end": 16.32
+  },
+  {
+   "word": "would",
+   "start": 16.4,
+   "end": 16.48
+  },
+  {
+   "word": "take",
+   "start": 16.56,
+   "end": 16.64
+  },
+  {
+   "word": "about",
+   "start": 16.72,
+   "end": 16.96
+  },
+  {
+   "word": "half",
+   "start": 17.04,
+   "end": 17.2
+  },
+  {
+   "word": "an",
+   "start": 17.28,
+   "end": 17.36
+  },
+  {
+   "word": "hour",
+   "start": 17.44,
+   "end": 17.6
+  },
+  {
+   "word": "to",
+   "start": 17.72,
+   "end": 17.84
+  },
+  {
+   "word": "sink",
+   "start": 17.96,
+   "end": 18.08
+  },
+  {
+   "word": "this",
+   "start": 18.2,
+   "end": 18.32
+  },
+  {
+   "word": "far!",
+   "start": 18.4,
+   "end": 18.96
+  },
+  {
+   "word": "At",
+   "start": 19.097,
+   "end": 19.12
+  },
+  {
+   "word": "the",
+   "start": 19.2,
+   "end": 19.28
+  },
+  {
+   "word": "bottom,",
+   "start": 19.44,
+   "end": 19.84
+  },
+  {
+   "word": "it's",
+   "start": 19.88,
+   "end": 20.0
+  },
+  {
+   "word": "like",
+   "start": 20.12,
+   "end": 20.24
+  },
+  {
+   "word": "two",
+   "start": 20.32,
+   "end": 20.4
+  },
+  {
+   "word": "grown",
+   "start": 20.56,
+   "end": 20.8
+  },
+  {
+   "word": "adults",
+   "start": 20.96,
+   "end": 21.2
+  },
+  {
+   "word": "standing",
+   "start": 21.4,
+   "end": 21.6
+  },
+  {
+   "word": "on",
+   "start": 21.72,
+   "end": 21.84
+  },
+  {
+   "word": "every",
+   "start": 21.92,
+   "end": 22.24
+  },
+  {
+   "word": "fingernail!",
+   "start": 22.32,
+   "end": 23.2
+  },
+  {
+   "word": "A",
+   "start": 23.28,
+   "end": 23.44
+  },
+  {
+   "word": "real",
+   "start": 23.52,
+   "end": 23.68
+  },
+  {
+   "word": "lake",
+   "start": 23.76,
+   "end": 24.0
+  },
+  {
+   "word": "goes",
+   "start": 24.04,
+   "end": 24.32
+  },
+  {
+   "word": "deeper:",
+   "start": 24.36,
+   "end": 25.04
+  },
+  {
+   "word": "Baikal,",
+   "start": 25.12,
+   "end": 25.76
+  },
+  {
+   "word": "1,642",
+   "start": 25.8,
+   "end": 27.44
+  },
+  {
+   "word": "meters,",
+   "start": 27.52,
+   "end": 28.24
+  },
+  {
+   "word": "and",
+   "start": 28.32,
+   "end": 28.4
+  },
+  {
+   "word": "fish",
+   "start": 28.52,
+   "end": 28.64
+  },
+  {
+   "word": "live",
+   "start": 28.72,
+   "end": 28.88
+  },
+  {
+   "word": "near",
+   "start": 28.96,
+   "end": 29.04
+  },
+  {
+   "word": "the",
+   "start": 29.12,
+   "end": 29.28
+  },
+  {
+   "word": "very",
+   "start": 29.44,
+   "end": 29.6
+  },
+  {
+   "word": "bottom",
+   "start": 29.72,
+   "end": 29.84
+  },
+  {
+   "word": "of",
+   "start": 29.92,
+   "end": 30.0
+  },
+  {
+   "word": "its",
+   "start": 30.08,
+   "end": 30.16
+  },
+  {
+   "word": "mile!",
+   "start": 30.24,
+   "end": 30.8
+  }
+ ]
+}
