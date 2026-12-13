@@ -4,15 +4,15 @@
  "frames": 878,
  "mode": "stills",
  "stills": {
-  "name": "igloo styleframes v2",
+  "name": "igloo styleframes v3",
   "items": [
    {
-    "file": "stills/v2_0001.jpg",
+    "file": "stills/v3_0001.jpg",
     "frame": 1,
     "label": "Opening diorama"
    },
    {
-    "file": "stills/v2_0125.jpg",
+    "file": "stills/v3_0125.jpg",
     "frame": 125,
     "label": "X-ray: +16 \u00b0C inside"
    },
@@ -57,12 +57,12 @@
     "label": "Body heat"
    },
    {
-    "file": "stills/v2_0716.jpg",
+    "file": "stills/v3_0716.jpg",
     "frame": 716,
     "label": "Lamp ignites"
    },
    {
-    "file": "stills/v2_0800.jpg",
+    "file": "stills/v3_0800.jpg",
     "frame": 800,
     "label": "Cozy ending + aurora"
    }

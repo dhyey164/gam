@@ -62,6 +62,8 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 | C19 | **Characters look at what they react to** (review rmxli2nkp: the family faced away from the lamp because the lamp drifted). Every object holds its pose until its next action: add hold keys so Bezier curves never drift it toward a far-off later key. | `check_facing` (scene `QA_FACING`: rig, target, frame range) |
 | C20 | **No stretched or spiky geometry** (review rmxli2nkp: a long shard off the key block). Ink hulls never use even-offset Solidify (it spikes on degenerate faces such as a dome's crown pole); blocks that morph stay well-formed at every frame. | `check_ink` (a hull may not reach > 3× its thickness past its mesh) |
 | C21 | **Light the characters, don't blow them out** (review rmxli2nkp). A practical light (lamp, fire) gives a warm cel band on faces turned to it and a soft haze, never a white-hot glare; bloom only on small emissive bits. | *Manual: still of the light beat* |
+| C22 | **Particles are small sparks** (review rmxlmpqqh). Glowing particles (warm air, embers, magic) are tiny hot points like fireflies: a bright core, a soft bloom halo, mostly tiny with a few bigger glows and little satellites, scattered. Never chunky blobs or lumpy balls. | `check_particles` (scene `QA_PARTICLES`: under 1.6% of the frame height on screen at every frame) |
+| C23 | **Both halves of the subject match** (review rmxlmpqqh: the near half of the dome looked different from the far half). A stand-in (cut-away shell, X-ray half) is built like the half it mirrors: the same blocks, rows, seams, bevels and shading. Seams are drawn the same way on both halves at every distance, not only where the ink hull happens to catch them. | `check_twins` (scene `QA_TWINS`: same piece count as its twin) |
 
 ## Art direction (taste: the defaults for every new video)
 
@@ -82,7 +84,10 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
   aurora); the night makes the lit subject and foreground stand out. No day/night flips unless the script needs one.
 - **Insets and lenses** (review rmxli2nkp): a magnifier or inset circle gets a bold bezel (navy ink + a bright cyan ring)
   so it never melts into the snow behind it.
-- **Aurora:** many hues (green, cyan, blue, violet, pink), vertical rays, a soft falloff on every edge, never a hard cut.
+- **Aurora** (reviews rmxli2nkp, rmxlmpqqh): separate flowing ribbons that wave across the sky in big S-curves and
+  recede into depth, with dark sky between them (never a solid wall of colour). Green-dominant with a soft bright lower
+  hem and soft vertical rays fading upward into cyan, blue and violet/pink tips. Every edge dissolves into a faint glow
+  in the sky around it (a wide haze strip), never a hard cut.
 - **Show physics as the thing itself:** trapped air = round, wobbling bubbles between snow grains (not flat
   discs); warm air circulates along the inside of the walls; ice crystals outside are small and drift down slowly.
 - **Interiors are roomy and cozy:** space to sit, furs, rugs, cushions, lamp glow. Pits and trenches stay modest.

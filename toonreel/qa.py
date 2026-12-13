@@ -15,6 +15,9 @@ Checks (each one exists because a viewer caught it in an earlier cut, see CLAUDE
              and no camera wiggle (small back-and-forth drift) and no snap zooms (lens changes that a camera
              move doesn't compensate): owner review rmxjbwqhk, CLAUDE.md art direction
   dead       never a dead moment (C14): something new must start on screen at least every ~2 s
+  facing / ink / flat   C19 / C20 / C18 (review rmxli2nkp)
+  particles  C22: particles stay small sparks on screen (QA_PARTICLES)
+  twins      C23: a cut-away stand-in half is built like the half it mirrors (QA_TWINS)
   audio      no clipping, peaks <= -1 dBFS, no clicks, no harsh high end, music well under the voice
   frames     (post-render) frame-to-frame jumps far above the median are listed for a look
 """
@@ -156,9 +159,11 @@ def check_zfight(mod, frames, tol=0.0025, min_area=4e-4):
                 vs = [M @ me.vertices[i].co for i in poly.vertices]
                 # in-plane basis aligned with the world (horizontal + "up the face"): a diagonal basis makes
                 # the bounding boxes of merely touching faces (stacked soil layers) overlap
-                t1 = n.cross(Vector((0, 0, 1))) if abs(n.z) < 0.9 else n.cross(Vector((0, 1, 0)))
+                # one basis per bucket (from the quantized normal), so near-parallel faces project the same way
+                nk = Vector(key).normalized()
+                t1 = nk.cross(Vector((0, 0, 1))) if abs(nk.z) < 0.9 else nk.cross(Vector((0, 1, 0)))
                 t1.normalize()
-                t2 = n.cross(t1)
+                t2 = nk.cross(t1)
                 uv = [(v.dot(t1), v.dot(t2)) for v in vs]
                 lo = [min(u[j] for u in uv) for j in range(2)]
                 hi = [max(u[j] for u in uv) for j in range(2)]
@@ -625,13 +630,85 @@ def check_flat(mod):
     print(f"flat: {len(flat)} flat materials")
 
 
+def check_particles(mod, prefixes, step=6, max_frac=0.016):
+    """C22 (review rmxlmpqqh): particles are small sparks. Every visible particle (QA_PARTICLES name prefixes)
+    must stay under max_frac of the frame height on screen, whatever the camera distance."""
+    import bpy
+    from mathutils import Vector
+    from bpy_extras.object_utils import world_to_camera_view
+    scene = bpy.context.scene
+    cam = scene.camera
+    W, H = scene.render.resolution_x, scene.render.resolution_y
+    objs = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(tuple(prefixes))]
+    bad = defaultdict(list)
+    for f in range(1, mod.FRAMES + 1, step):
+        scene.frame_set(f)
+        for o in objs:
+            if o.hide_render or min(abs(x) for x in o.matrix_world.to_scale()) < 0.05:
+                continue
+            mw = o.matrix_world
+            lo = [min(c[i] for c in o.bound_box) for i in range(3)]
+            hi = [max(c[i] for c in o.bound_box) for i in range(3)]
+            r = max((hi[i] - lo[i]) * abs(mw.to_scale()[i]) for i in range(3)) / 2       # bounding sphere
+            c = mw @ Vector([(lo[i] + hi[i]) / 2 for i in range(3)])
+            p0 = world_to_camera_view(scene, cam, c)
+            if p0.z <= 0 or not (0 <= p0.x <= 1 and 0 <= p0.y <= 1):
+                continue
+            up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0))
+            p1 = world_to_camera_view(scene, cam, c + up * r)
+            size = 2 * abs(p1.y - p0.y)                                  # its diameter on screen / frame height
+            if size > max_frac:
+                bad[o.name].append((f, size))
+    for nm, fs in sorted(bad.items()):
+        big = max(fs, key=lambda x: x[1])
+        fail("particles", f"{nm} is {big[1] * 100:.1f}% of the frame height at frame {big[0]} (max {max_frac * 100:.1f}%):"
+                          f" particles must be small sparks ({len(fs)} samples)")
+    print(f"particles: {len(objs)} particles, {len(bad)} too big")
+
+
+def _loose_parts(me):
+    parent = list(range(len(me.vertices)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for p in me.polygons:
+        vs = list(p.vertices)
+        for v in vs[1:]:
+            a, b = find(vs[0]), find(v)
+            if a != b:
+                parent[a] = b
+    return len({find(i) for p in me.polygons for i in p.vertices})
+
+
+def check_twins(mod, twins, tol=0.15):
+    """C23 (review rmxlmpqqh): a stand-in half (the cut-away shell) is built like the half it mirrors: the same
+    number of blocks (loose parts) as its twin objects (QA_TWINS: (stand-in, regex of the twin objects))"""
+    import re
+    import bpy
+    for stand, rx in twins:
+        o = bpy.data.objects.get(stand)
+        if not o:
+            fail("twins", f"QA_TWINS names a missing object: {stand}")
+            continue
+        n = _loose_parts(o.data)
+        m = sum(1 for t in bpy.data.objects if t.type == "MESH" and re.match(rx, t.name))
+        if not m or abs(n - m) > tol * m:
+            fail("twins", f"{stand} is built from {n} piece(s) but the half it stands in for has {m}: "
+                          "build it like its twin (same blocks, seams and shading)")
+        else:
+            print(f"twins: {stand} {n} pieces vs {m}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene")
     ap.add_argument("--audio")
     ap.add_argument("--frames")
     ap.add_argument("--zframes", default="")
-    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat")
+    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins")
     a = ap.parse_args()
     skip = set(a.skip.split(","))
     if a.scene:
@@ -659,6 +736,10 @@ def main():
             check_ink(mod)
         if "flat" not in skip:
             check_flat(mod)
+        if "particles" not in skip and hasattr(mod, "QA_PARTICLES"):
+            check_particles(mod, mod.QA_PARTICLES)
+        if "twins" not in skip and hasattr(mod, "QA_TWINS"):
+            check_twins(mod, mod.QA_TWINS)
     if a.audio:
         check_audio(a.audio)
     if a.frames:
