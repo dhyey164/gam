@@ -168,9 +168,10 @@ def compose_frame(args):
     k = W / 1080
     over = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(over)
-    for f0, f1, text in meta["chips"]:
+    for chip in meta["chips"]:
+        f0, f1, text = chip[:3]
         if f0 <= i <= f1:
-            s = ease_pop((i - f0) / 6)
+            s = ease_pop((i - (chip[3] if len(chip) > 3 else f0)) / 6)   # 4th item: pop-in frame (a counting chip)
             if s > 0.01:
                 draw_ff_chip(d, int(48 * k), int(80 * k), text, 1.35 * k * s)
     for lab in meta["labels"]:

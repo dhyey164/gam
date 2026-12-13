@@ -280,16 +280,17 @@ def main():
     fps, total = meta["fps"], meta["frames"] / meta["fps"]
     n = int(total * SR)
     voice = np.zeros((n, 2))
-    v = load_voice(a.voice)
-    i0 = int(meta["voff"] * SR)
-    m = min(n - i0, len(v))
-    voice[i0:i0 + m] = v[:m]
-    voice *= 0.62 / max(1e-6, np.abs(voice).max())
+    if a.voice != "none":                            # "none": music + sfx only (a blockout before the voice take)
+        v = load_voice(a.voice)
+        i0 = int(meta["voff"] * SR)
+        m = min(n - i0, len(v))
+        voice[i0:i0 + m] = v[:m]
+        voice *= 0.62 / max(1e-6, np.abs(voice).max())
 
     e = np.abs(voice).mean(1)
     win = int(0.12 * SR)
     e = np.convolve(e, np.ones(win) / win, "same")
-    e = np.clip(e / (np.percentile(e[e > 0], 80) + 1e-9), 0, 1)
+    e = np.clip(e / (np.percentile(e[e > 0], 80) + 1e-9), 0, 1) if (e > 0).any() else e
     duck = 1 - 0.5 * np.convolve(e, np.ones(int(0.3 * SR)) / int(0.3 * SR), "same")
     mus = music(total)
     mus *= 0.2 / max(1e-6, np.abs(mus).max()) * duck[:, None] * 1.4

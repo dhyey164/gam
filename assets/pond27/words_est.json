@@ -1,0 +1,392 @@
+[
+{
+"word": "Your",
+"start": 0.52,
+"end": 0.757
+},
+{
+"word": "koi",
+"start": 0.783,
+"end": 0.981
+},
+{
+"word": "pond",
+"start": 1.002,
+"end": 1.239
+},
+{
+"word": "is",
+"start": 1.266,
+"end": 1.424
+},
+{
+"word": "now",
+"start": 1.441,
+"end": 1.639
+},
+{
+"word": "one",
+"start": 1.66,
+"end": 1.858
+},
+{
+"word": "mile",
+"start": 1.88,
+"end": 2.117
+},
+{
+"word": "deep.",
+"start": 2.143,
+"end": 2.419
+},
+{
+"word": "Let's",
+"start": 2.92,
+"end": 3.429
+},
+{
+"word": "dive.",
+"start": 3.485,
+"end": 3.994
+},
+{
+"word": "Ten",
+"start": 4.52,
+"end": 4.781
+},
+{
+"word": "meters",
+"start": 4.81,
+"end": 5.227
+},
+{
+"word": "down,",
+"start": 5.274,
+"end": 5.639
+},
+{
+"word": "the",
+"start": 5.679,
+"end": 5.94
+},
+{
+"word": "pressure",
+"start": 5.969,
+"end": 6.491
+},
+{
+"word": "already",
+"start": 6.549,
+"end": 7.018
+},
+{
+"word": "doubles.",
+"start": 7.07,
+"end": 7.592
+},
+{
+"word": "By",
+"start": 8.12,
+"end": 8.318
+},
+{
+"word": "200",
+"start": 8.34,
+"end": 8.587
+},
+{
+"word": "meters,",
+"start": 8.614,
+"end": 9.059
+},
+{
+"word": "almost",
+"start": 9.108,
+"end": 9.504
+},
+{
+"word": "all",
+"start": 9.548,
+"end": 9.795
+},
+{
+"word": "the",
+"start": 9.822,
+"end": 10.069
+},
+{
+"word": "sunlight",
+"start": 10.097,
+"end": 10.591
+},
+{
+"word": "is",
+"start": 10.646,
+"end": 10.844
+},
+{
+"word": "gone.",
+"start": 10.866,
+"end": 11.212
+},
+{
+"word": "Then",
+"start": 11.72,
+"end": 11.95
+},
+{
+"word": "the",
+"start": 11.975,
+"end": 12.167
+},
+{
+"word": "temperature",
+"start": 12.188,
+"end": 12.685
+},
+{
+"word": "stops",
+"start": 12.741,
+"end": 13.009
+},
+{
+"word": "changing:",
+"start": 13.038,
+"end": 13.459
+},
+{
+"word": "just",
+"start": 13.506,
+"end": 13.736
+},
+{
+"word": "under",
+"start": 13.761,
+"end": 14.029
+},
+{
+"word": "four",
+"start": 14.059,
+"end": 14.289
+},
+{
+"word": "degrees,",
+"start": 14.314,
+"end": 14.697
+},
+{
+"word": "all",
+"start": 14.74,
+"end": 14.931
+},
+{
+"word": "year.",
+"start": 14.952,
+"end": 15.22
+},
+{
+"word": "But",
+"start": 15.72,
+"end": 15.909
+},
+{
+"word": "at",
+"start": 15.93,
+"end": 16.08
+},
+{
+"word": "the",
+"start": 16.097,
+"end": 16.286
+},
+{
+"word": "bottom,",
+"start": 16.307,
+"end": 16.646
+},
+{
+"word": "it's",
+"start": 16.684,
+"end": 16.91
+},
+{
+"word": "like",
+"start": 16.935,
+"end": 17.162
+},
+{
+"word": "two",
+"start": 17.187,
+"end": 17.375
+},
+{
+"word": "grown",
+"start": 17.396,
+"end": 17.66
+},
+{
+"word": "adults",
+"start": 17.69,
+"end": 17.992
+},
+{
+"word": "standing",
+"start": 18.025,
+"end": 18.402
+},
+{
+"word": "on",
+"start": 18.444,
+"end": 18.595
+},
+{
+"word": "every",
+"start": 18.612,
+"end": 18.876
+},
+{
+"word": "fingernail.",
+"start": 18.905,
+"end": 19.396
+},
+{
+"word": "A",
+"start": 19.92,
+"end": 20.054
+},
+{
+"word": "lake",
+"start": 20.069,
+"end": 20.337
+},
+{
+"word": "this",
+"start": 20.367,
+"end": 20.635
+},
+{
+"word": "deep",
+"start": 20.665,
+"end": 20.933
+},
+{
+"word": "exists:",
+"start": 20.962,
+"end": 21.364
+},
+{
+"word": "Baikal,",
+"start": 21.409,
+"end": 21.811
+},
+{
+"word": "1,642",
+"start": 21.856,
+"end": 22.169
+},
+{
+"word": "meters.",
+"start": 22.203,
+"end": 22.605
+},
+{
+"word": "It's",
+"start": 23.12,
+"end": 23.383
+},
+{
+"word": "held",
+"start": 23.412,
+"end": 23.675
+},
+{
+"word": "water",
+"start": 23.704,
+"end": 24.01
+},
+{
+"word": "for",
+"start": 24.044,
+"end": 24.263
+},
+{
+"word": "about",
+"start": 24.288,
+"end": 24.594
+},
+{
+"word": "25",
+"start": 24.628,
+"end": 24.803
+},
+{
+"word": "million",
+"start": 24.823,
+"end": 25.217
+},
+{
+"word": "years,",
+"start": 25.261,
+"end": 25.611
+},
+{
+"word": "and",
+"start": 26.12,
+"end": 26.295
+},
+{
+"word": "fish",
+"start": 26.315,
+"end": 26.525
+},
+{
+"word": "live",
+"start": 26.548,
+"end": 26.758
+},
+{
+"word": "all",
+"start": 26.782,
+"end": 26.957
+},
+{
+"word": "the",
+"start": 26.976,
+"end": 27.151
+},
+{
+"word": "way",
+"start": 27.171,
+"end": 27.346
+},
+{
+"word": "to",
+"start": 27.366,
+"end": 27.506
+},
+{
+"word": "the",
+"start": 27.521,
+"end": 27.696
+},
+{
+"word": "bottom",
+"start": 27.716,
+"end": 27.996
+},
+{
+"word": "of",
+"start": 28.027,
+"end": 28.167
+},
+{
+"word": "its",
+"start": 28.183,
+"end": 28.358
+},
+{
+"word": "mile.",
+"start": 28.378,
+"end": 28.623
+}
+]
