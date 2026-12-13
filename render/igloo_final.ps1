@@ -30,15 +30,23 @@ if ($s -le $End) {
 }
 
 # 2. compose: captions, labels, grade (Blender's own Python + Pillow, and ffmpeg)
+# From here on, native tools may write warnings to stderr; Windows PowerShell 5.1 turns those into
+# terminating errors under "Stop", so check exit codes instead.
+$ErrorActionPreference = "Continue"
 $Py = Get-ChildItem (Split-Path $Blender) -Recurse -Filter python.exe | Where-Object { $_.FullName -match "\\python\\bin\\" } | Select-Object -First 1 -ExpandProperty FullName
-& $Py -c "import PIL, numpy" 2>$null
-if ($LASTEXITCODE -ne 0) { & $Py -m pip install --user pillow numpy }
+& $Py -c "import PIL, numpy" 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Installing Pillow + numpy into Blender's Python"
+    & $Py -m pip install --user pillow numpy
+    if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+}
 if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
     throw "ffmpeg not found: install it with  winget install Gyan.FFmpeg  then open a new PowerShell and run this script again"
 }
 & $Py -m toonreel.qa --frames $Out
 if ($End -ge $Frames) {
     & $Py -m toonreel.compose_koi --frames $Out --meta assets\igloo\meta_style.json --words assets\igloo\words.json --audio assets\igloo\mix.wav --out $Mp4
+    if ($LASTEXITCODE -ne 0) { throw "compose failed" }
     Write-Host "DONE -> $Mp4"
     exit 0
 }
