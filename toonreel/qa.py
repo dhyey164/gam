@@ -260,7 +260,7 @@ def _world_bvh(o, dg):
     mats = [m.name if m else "" for m in o.data.materials]
     verts = [M @ v.co for v in me.vertices]
     polys = [tuple(p.vertices) for p in me.polygons
-             if not (mats and p.material_index < len(mats) and mats[p.material_index] == "Ink")]
+             if not (mats and p.material_index < len(mats) and mats[p.material_index].startswith("Ink"))]   # ink hulls
     ev.to_mesh_clear()
     return BVHTree.FromPolygons(verts, polys) if polys else None
 
@@ -372,7 +372,9 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
         L.append(cam.data.lens)
         # distance to what the camera looks at: first hit along the view axis (None: sky)
         dg = bpy.context.evaluated_depsgraph_get()
-        hit, loc = scene.ray_cast(dg, M.translation, fwd, distance=2000)[:2]
+        hit, loc, _n, _i, hob = scene.ray_cast(dg, M.translation, fwd, distance=2000)[:5]
+        while hit and hob.get("qa_ghost"):               # glows/halos are not what the camera looks at
+            hit, loc, _n, _i, hob = scene.ray_cast(dg, loc + fwd * 1e-3, fwd, distance=2000)[:5]
         R.append(max(0.05, (loc - M.translation).length) if hit else None)
     probs = []
 

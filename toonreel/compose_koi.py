@@ -209,6 +209,16 @@ def grade(img, g):
         gr = rs.standard_normal((H // 2 + 1, W // 2 + 1)).astype(np.float32)
         gr = gr.repeat(2, 0).repeat(2, 1)[:H, :W]
         CTX["grain"] = (gr * g.get("grain", 0.0))[..., None]
+    if g.get("bloom", 0) > 0:                  # soft glow around bright emissive bits (flame, flows, aurora)
+        from PIL import ImageFilter
+        thr = g.get("bloom_thr", 0.8)
+        c = np.clip(a, 0, 1)
+        mx, mn = c.max(-1, keepdims=True), c.min(-1, keepdims=True)
+        sat = (mx - mn) / np.maximum(mx, 1e-3)          # saturated brights only: white snow never blooms
+        hi = c * np.clip((mx - thr) / (1 - thr), 0, 1) * np.clip(sat * 2.0, 0, 1)
+        im = Image.fromarray((hi * 255).astype(np.uint8), "RGB")
+        sm = im.resize((max(1, W // 4), max(1, H // 4)), Image.BILINEAR).filter(ImageFilter.GaussianBlur(W / 160))
+        a = a + g["bloom"] * np.asarray(sm.resize((W, H), Image.BILINEAR), np.float32) / 255.0
     a = a * CTX["vig"] + CTX["grain"]
     out = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").convert("RGBA")
     return out

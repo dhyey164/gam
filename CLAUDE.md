@@ -123,3 +123,8 @@ in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) li
 - bpy 5.x lives in `.venv`. EEVEE at 4 samples is about 10 s per frame at 50%.
 - Visibility uses the scale `HIDE = (1e-4,)*3`. `pop()` reads the current scale, so restore it before you re-pop.
 - Set keyframe interpolation per key (headless prefs are ignored).
+- **Styled stage** = `scenes/<proj>_style.py`, a subclass of the approved blockout scene (same geometry, timing, camera),
+  so every QA check keeps holding; run the gate on the style file too. Ink hull materials are named `Ink*` (QA ignores
+  them as geometry). See-through glows (halos, stars) get `obj["qa_ghost"] = True` so QA rays pass through them;
+  keep them clear of the camera path anyway. Alpha fades are keyed on the material's `diffuse_color` too (QA reads it).
+- Grade `bloom` (compose_koi) only blooms saturated brights, so white snow never glows.
