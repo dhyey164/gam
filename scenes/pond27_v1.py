@@ -99,7 +99,7 @@ PAL = {                                         # blockout greys + story tints o
     "bezel": (0.25, 0.85, 1.0), "lensbg": (0.12, 0.18, 0.30), "skin": (0.88, 0.70, 0.58), "nail": (1.0, 0.85, 0.85),
     "shirt": (0.30, 0.45, 0.80), "shirt2": (0.85, 0.40, 0.35), "pants": (0.25, 0.25, 0.32),
     "baikal": (0.98, 0.85, 0.25), "seam": (0.20, 0.20, 0.22), "seamlit": (1.0, 0.85, 0.35),
-    "splash": (0.90, 0.97, 1.0), "far": (0.55, 0.62, 0.55),
+    "splash": (0.90, 0.97, 1.0), "far": (0.55, 0.62, 0.55), "stir": (0.06, 0.14, 0.24),
 }
 SKY = [(-400, (0.01, 0.02, 0.04)), (-60, (0.02, 0.04, 0.08)), (0, (0.05, 0.11, 0.20)),
        (45, (0.35, 0.55, 0.75)), (90, (0.62, 0.80, 0.95)), (300, (0.36, 0.60, 0.92))]   # backdrop z -> colour
@@ -358,13 +358,13 @@ class Scene:
 
         def ring(cx, cy, rx, ry, z, laps, ph):
             return lambda f: Vector((cx + rx * math.cos(laps * P * (f - 1) + ph), cy + ry * math.sin(laps * P * (f - 1) + ph), z))
-        pats = ("ogon", "sanke", "kohaku", "showa")
+        pats = ("orange", "sanke", "kohaku", "showa")
         for i in range(4):
             root, piv = make_koi(self, None, f"PondKoi{i}", length=0.45, pattern=pats[i], seed=i)
             path = ring(0.0, 0.85, 1.0 - 0.08 * i, 0.34 - 0.03 * i, -0.52 - 0.22 * i, (-1) ** i * (3 + i), i * 1.3)
             animate_fish(root, piv, 0.45, 1, FRAMES, path, lambda f: (1, 1, 1), lambda f: 1.0, seed=i, step=2)
         # hero koi (kohaku): circles, dives with us on "Let's dive", peels off and swims up; leaps at the end
-        root, piv = make_koi(self, None, "HeroKoi", length=0.6, pattern="kohaku", seed=7)
+        root, piv = make_koi(self, None, "HeroKoi", length=0.6, pattern="tock", seed=7)   # Tock, the mascot
         base = ring(0.0, 0.85, 0.9, 0.36, -0.28, 4, 2.0)
 
         def hero(f):
@@ -441,15 +441,16 @@ class Scene:
             z = FLOOR_Z + 0.02
             key(s, "location", 1, (x, y, z))
             if i == 0:
-                key(s, "location", B_THREAT + 60, (x, y, z))
-                key(s, "location", B_THREAT + 66, (x + 0.08, y, z + 0.06))           # a little hop (C14)
-                key(s, "location", B_THREAT + 74, (x + 0.15, y, z))
-                key(s, "location", B_TEST - 6, (x + 0.15, y, z))
+                key(s, "location", B_TEST - 6, (x, y, z))
                 key(s, "location", B_REVEAL - 6, (x + 0.6, y + 0.05, z))             # crawls across the floor
                 key(s, "location", FRAMES - 60, (x + 0.6, y + 0.05, z))
                 key(s, "location", FRAMES, (x, y, z))                               # back home (loop, off screen)
+            else:                                   # the one that "lives down there": hops, turns to us, flicks off
+                key(s, "location", B_THREAT + 60, (x, y, z))
+                key(s, "location", B_THREAT + 66, (x - 0.06, y, z + 0.06))           # a little hop (C14)
+                key(s, "location", B_THREAT + 74, (x - 0.1, y, z))
+                x -= 0.1
                 EVENTS.append((B_THREAT + 66, "plip"))
-            else:
                 key(s, "rotation_euler", 1, (0, 0, 0))
                 key(s, "rotation_euler", B_THREAT + 96, (0, 0, 0))
                 key(s, "rotation_euler", B_THREAT + 106, (0, 0, math.radians(25)))       # turns to look (C14)
@@ -458,8 +459,22 @@ class Scene:
                 key(s, "location", B_LOOP + 10, (x, y, z))
                 key(s, "location", B_LOOP + 22, (x - 0.5, y - 0.1, z + 0.7))         # flicks off the floor
                 key(s, "location", B_LOOP + 50, (x - 0.9, y + 0.3, z + 0.25))
-                key(s, "location", FRAMES, (x, y, z))
+                key(s, "location", FRAMES, (x + 0.1, y, z))
                 EVENTS.append((B_LOOP + 12, "pop"))
+
+    # ---- "Something lives down there": a faint dark shape stirs far down the shaft and sinks out of sight
+    def stir(self):
+        root = empty("StirRoot")
+        uv_sphere("StirBody", 0.5, "stir", parent=root, sx=1.8, sy=0.7, sz=0.5)
+        box("StirTail", -1.3, -0.8, -0.04, 0.04, -0.3, 0.3, "stir", root)
+        f0, f1 = B_DIVE + 2, B_PRESS + 10
+
+        def pos(f):
+            u = smooth01((f - f0) / (f1 - f0))
+            return Vector((-0.3 + 0.5 * u, 0.9, -9.0 - 3.0 * u))
+        bake(root, pos, f0, f1, 2, rot=lambda f: (0, 0, 0.35 * math.sin((f - f0) / 4)),
+             scl=lambda f: max(1e-4, min(1.0, (f - f0) / 10, (f1 - f) / 14)))
+        kscale(root, 1, HIDE)
 
     # ---- light: sunbeams + caustics that fade out by -200 m
     def light(self):
@@ -596,7 +611,8 @@ class Scene:
             b = uv_sphere(f"VentBub{q}", 0.04 + 0.012 * (q % 3), "bubble", seg=8, ring=5)
             f0 = B_TEST + 18 + 3 * q
             bake(b, lambda f, f0=f0, q=q: Vector((vent[0] + 0.06 * math.sin(q * 2.1 + f / 6), vent[1], vent[2] + 0.1 + 0.05 * (f - f0))),
-                 f0, f0 + 60, 2, scl=lambda f, f0=f0: max(1e-4, min(1.0, (f - f0) / 4, (f0 + 60 - f) / 10)))
+                 f0, f0 + 60, 2, scl=lambda f, f0=f0, q=q: tuple(max(1e-4, min(1.0, (f - f0) / 4, (f0 + 60 - f) / 10))
+                                                                  * (1 + 0.12 * math.sin(f * 0.9 + q + k * 2.1)) for k in range(3)))
             kscale(b, 1, HIDE)
         EVENTS.append((B_TEST + 18, "bubbles"))
         bot, top = self.figures
@@ -604,7 +620,7 @@ class Scene:
             w = 1 if (f // 12) % 2 else -1
             self.pose(bot, f, "brace", wob=w)
             self.pose(top, f + 6, "brace_top", wob=-w)
-        LABELS.append(("160× PRESSURE", (0.75, -1.8, FLOOR_Z + 1.85), B_THREAT + 22, B_TEST + 8))
+        LABELS.append(("157× PRESSURE", (0.75, -1.8, FLOOR_Z + 1.85), B_THREAT + 22, B_TEST + 8))
 
     def person(self, name, h, shirt):
         rig = {"h": h}
@@ -649,7 +665,8 @@ class Scene:
 
     # ---- Baikal: a ghost outline of its depth profile slides in beside the shaft and lines up
     def baikal(self):
-        zb = FLOOR_Z * 1642.0 / 1609.0
+        zb = FLOOR_Z - 1.3              # Baikal (1,642 m) is DEEPER than the mile: its bottom overshoots the floor
+                                        # (33 m, drawn larger so it reads), the dashed level line marks the mile
         prof = [(0, 0.0), (0.6, -6.0), (1.4, -16.0), (2.0, -28.0), (2.6, -36.0), (3.3, zb), (4.0, zb + 0.4),
                 (4.8, -33.0), (5.6, -22.0), (6.4, -9.0), (7.0, 0.0)]
         pts = []
@@ -824,7 +841,8 @@ class Scene:
                 uv_sphere(f"LilyFlower{i}", 0.07, "flower", parent=o, center=(0, 0, 0.05), sz=0.8)
 
     def labels_and_events(self):
-        LABELS.append(("3.5°C ALL YEAR", (-1.0, 0.2, self.model_z(500) + 0.8), B_TEMP + 20, B_THREAT - 4))
+        LABELS.append(("3.5°C ALL YEAR", (-1.0, 0.2, self.model_z(500) + 0.8), B_TEMP + 10, B_TEMP + 66))
+        LABELS.append(("SEE-THROUGH, ⅓ OIL", (-0.2, 0.75, self.dive_state(B_TEMP + 37)[1].z + 0.9), B_TEMP + 70, B_THREAT - 4))
         LABELS.append(("DARK", (0.0, 0.3, self.model_z(200) - 0.6), B_DARK + 40, B_TEMP - 4))
 
     def build(self):
@@ -835,6 +853,7 @@ class Scene:
         self.depth_map()
         self.lilies()
         self.fishes()
+        self.stir()
         self.light()
         self.balloon()
         self.bubbles()

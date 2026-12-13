@@ -14,6 +14,8 @@ PATTERNS = {
     "ogon": ("#f2a33a", None, 0),
     "showa": ("#f7f4ee", "#e2492f", 2),
     "sanke": ("#f7f4ee", "#e2492f", 2),
+    "tock": ("#f5f3ee", "#d7262e", 3),        # Tock, the channel mascot (kohaku)
+    "orange": ("#ff7a2f", None, 0),
 }
 
 
