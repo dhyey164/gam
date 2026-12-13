@@ -46,16 +46,22 @@ INK, INK_ICE = "#141626", "#7d98c4"
 COL = {
     "snow": "#f4f8ff", "block": "#f7fbff", "cut": "#e6eefa", "cell": "#dfe8f4",
     "person": "#2f6db5", "kid": "#f2b53a", "skin": "#f3c4a0", "mitt": "#5a3d30",
-    "dog": "#7a8496", "lamp": "#8e968c", "far": "#e3ecf6", "ice": "#86c6e8", "fur": "#d9b58c",
+    "dog": "#7a8496", "lamp": "#8e968c", "far": "#b8c8e2", "ice": "#4f78ad", "fur": "#d9b58c",
     "rug": "#c8553d", "cushion": "#f0c987", "wood": "#a8784f", "knife": "#c9d3de", "grain": "#ffffff",
 }
 TEX = {"fur": "grass", "wood": "wood", "lamp": "stone", "ice": "stone", "rug": "paint", "dog": "grass"}
 SV = {"snow": 0.8, "block": 0.78, "far": 0.82, "grain": 0.8, "cut": 0.8, "cell": 0.8}
-GLOW = {   # emission (no ink): colour, strength
-    "flame": ("#ffd35a", 3.0), "cold": ("#4fa8ff", 1.5), "warm": ("#ffaa3c", 1.6), "heat": ("#ff5a3c", 1.7),
-    "heatring": ("#ff8a3c", 1.8), "wind": ("#8fd3ff", 1.3), "xray": ("#7fe3ff", 2.6), "glow": ("#ffd27a", 2.0),
+GLOW = {   # emission (no ink), never flat (C18): core, mid, edge colours (centre of a tube/puff -> its rim), strength
+    "flame": (("#fffbe0", "#ffd35a", "#ff8a1f"), 2.6), "cold": (("#d8f6ff", "#4fb0ff", "#1d55d0"), 1.5),
+    "warm": (("#fffbe6", "#ffd27a", "#ff9a52"), 1.35), "heat": (("#ffd9a8", "#ff6a3c", "#c8202a"), 1.6),
+    "heatring": (("#ffe0a0", "#ff8a3c", "#e0402a"), 1.6), "wind": (("#ffffff", "#a8ddff", "#4a8fe0"), 1.2),
+    "xray": (("#f0ffff", "#7fe3ff", "#2a9ee0"), 2.2), "glow": (("#fff0c0", "#ffd27a", "#ff9a3a"), 1.6),
+    "flake": (("#ffffff", "#e6f4ff", "#a9cdf5"), 1.3),
 }
-SKY = {"day": ("#4f86d4", "#dcefff"), "night": ("#09122c", "#2c4479")}
+SKY = {"day": ("#4f86d4", "#dcefff"), "night": ("#0a1431", "#35538f")}
+FOCUS = Vector((B.CX, 0.8, 0.6))                        # the subject: the igloo and the family (C17)
+LAMP_AT = Vector((B.LAMP.x, B.LAMP.y, 0.3))
+QA_FLAT_OK = ("Eye", "Shine", "Blush", "HuskyNose", "Stars")          # tiny decals: a flat colour is fine (C18)
 NIGHT_TINT = "#b9c4ec"                                  # multiplies every cel material at night
 
 
@@ -195,6 +201,7 @@ class Scene(B.Scene):
         self.smooth_puffs()
         self.ink_ice = self.t._make_outline_material(INK_ICE)
         self.ink_ice.name = "InkIce"
+        self._far_navy(self.ink_ice)
         self.sky_and_light()
         self.detail_people()
         self.detail_husky()
@@ -202,6 +209,8 @@ class Scene(B.Scene):
         self.lamp_glow()
         self.stars()
         self.restyle()
+        self.ink_scale()
+        self.post_cel()
 
     # ---- sky, sun, night tint (same frames as the blockout's world colour keys; ramps >= 8 frames, C10)
     def sky_and_light(self):
@@ -210,8 +219,7 @@ class Scene(B.Scene):
         w.use_nodes = True
         top, hor = gradient_sky(w, *SKY["night"])
         nt = srgb(NIGHT_TINT)
-        keys = [(1, "night"), (B.REW0 + 6, "night"), (B.REW0 + 6 + B.NIGHT_RAMP * 2, "day"),
-                (B.B_COLD - 2, "day"), (B.B_COLD - 2 + B.NIGHT_RAMP, "night")]
+        keys = [(1, "night")]                     # v2 (review rmxli2nkp): polar night all the way through
         for f, st in keys:
             for sock, val in ((top, srgb(SKY[st][0])), (hor, srgb(SKY[st][1])),
                               (self.t.tint, nt if st == "night" else (1, 1, 1, 1))):
@@ -357,10 +365,16 @@ class Scene(B.Scene):
         lo = bpy.data.objects.new("LampLight", li)
         bpy.context.scene.collection.objects.link(lo)
         lo.parent, lo.location = root, (0, 0, 0.35)
-        for f, e in ((1, 400), (B.REW0 + 2, 400), (B.REW0 + 8, 0), (B.B_LAMP - 2, 0), (B.B_LAMP + 4, 900),
-                     (B.B_LAMP + 14, 450), (B.B_LAMP + 20, 400)):
-            li.energy = e
+        on = bpy.data.node_groups.new("LampOn", "ShaderNodeTree")       # 0..1: how lit the lamp is (cel warm light)
+        on.interface.new_socket(name="On", in_out="OUTPUT", socket_type="NodeSocketFloat")
+        val = on.nodes.new("ShaderNodeValue")
+        on.links.new(val.outputs[0], on.nodes.new("NodeGroupOutput").inputs[0])
+        for f, e in ((1, 1.0), (B.REW0 + 2, 1.0), (B.REW0 + 8, 0), (B.B_LAMP - 2, 0), (B.B_LAMP + 4, 1.35),
+                     (B.B_LAMP + 14, 1.05), (B.B_LAMP + 20, 1.0)):
+            li.energy = 300 * e
             li.keyframe_insert("energy", frame=f)
+            val.outputs[0].default_value = e
+            val.outputs[0].keyframe_insert("default_value", frame=f)
 
     def stars(self):
         """night sky stars (behind the scene); they fade in/out with the night ramps (C10)"""
@@ -379,19 +393,142 @@ class Scene(B.Scene):
         o["style"] = "star"
         o["qa_ghost"] = True
         o.visible_shadow = False
-        R = 10
-        o.scale = (1, 1, 1)
-        o.keyframe_insert("scale", frame=1)
-        for a, b in ((B.REW0 + 6, B.REW0 + 6 + B.NIGHT_RAMP * 2), ):
-            o.scale = (1, 1, 1)
-            o.keyframe_insert("scale", frame=a)
-            o.scale = HIDE
-            o.keyframe_insert("scale", frame=b)
-        o.scale = HIDE
-        o.keyframe_insert("scale", frame=B.B_COLD - 2)
-        o.scale = (1, 1, 1)
-        o.keyframe_insert("scale", frame=B.B_COLD - 2 + R)
-        self.star_obj = o
+        self.star_obj = o                                     # night all through: always there
+
+    # ---- C17: ink keeps a constant on-screen width, so the igloo reads as a clear silhouette even in the far
+    # isometric diorama (review rmxli2nkp note 1); scene["ink"] = (camera distance / lens) relative to a close shot
+    def ink_scale(self):
+        scene = bpy.context.scene
+        cam = self.cam
+        scene["ink"] = 1.0
+        for f in range(1, B.FRAMES + 1, 2):
+            scene.frame_set(f)
+            d = (cam.matrix_world.translation - FOCUS).length
+            scene["ink"] = max(1.0, min(8.0, (d / cam.data.lens) / (3.0 / 28.0)))
+            scene.keyframe_insert('["ink"]', frame=f)
+        scene.frame_set(1)
+        for o in bpy.data.objects:
+            m = o.modifiers.get("Outline") if o.type == "MESH" else None
+            if not m or "ink_k" not in o:
+                continue
+            k = o["ink_k"]
+            small = body_of(o.name) or o.name.startswith(("Husky", "Lens", "Knife", "Sled", "Cushion", "Lamp"))
+            _drive(m, "thickness", f"{k:.4f}*min(ink,2.5)" if small else f"{k:.4f}*ink", scene)
+
+    # ---- every cel material: focus on the subject (C17), depth gradient on snow (C18), warm lamp light (rmxli2nkp)
+    def post_cel(self):
+        lamp_on = bpy.data.node_groups["LampOn"]
+        done = set()
+        snowy = {m.name for m in self.ts._cache.values()} | {"SnowStrata", "SeaIce"}
+        for o in bpy.data.objects:
+            if o.type not in ("MESH", "CURVE"):
+                continue
+            for m in o.data.materials:
+                if not m or m.name in done or not m.node_tree:
+                    continue
+                links = [lk for lk in m.node_tree.links if lk.from_node.type == "GROUP" and lk.from_node.node_tree
+                         and lk.from_node.node_tree.name == "DayTint"]
+                if not links:
+                    continue
+                done.add(m.name)
+                self._post(m, links[0].to_node, lamp_on, m.name in snowy or m.name.startswith(("SnowStrata", "FrontGround", "FrontDome", "FrontArch")))
+
+    def _post(self, m, mul, lamp_on, snowy):
+        nt = m.node_tree
+        n, L = nt.nodes, nt.links.new
+        col = mul.inputs[0].links[0].from_socket
+        geo = n.new("ShaderNodeNewGeometry")
+
+        def math(op, a, b):
+            x = n.new("ShaderNodeMath")
+            x.operation = op
+            for i, v in enumerate((a, b)):
+                if isinstance(v, (int, float)):
+                    x.inputs[i].default_value = v
+                else:
+                    L(v, x.inputs[i])
+            return x.outputs[0]
+
+        def scale(c, f):
+            x = n.new("ShaderNodeVectorMath")
+            x.operation = "SCALE"
+            L(c, x.inputs[0])
+            L(f, x.inputs["Scale"])
+            return x.outputs[0]
+        # focus: things far from the igloo dim down (the background only complements the subject)
+        d = n.new("ShaderNodeVectorMath")
+        d.operation = "DISTANCE"
+        L(geo.outputs["Position"], d.inputs[0])
+        d.inputs[1].default_value = tuple(FOCUS)
+        fr = n.new("ShaderNodeMapRange")
+        L(d.outputs["Value"], fr.inputs["Value"])
+        fr.inputs["From Min"].default_value, fr.inputs["From Max"].default_value = 3.2, 24.0
+        fr.inputs["To Min"].default_value, fr.inputs["To Max"].default_value = 1.0, 0.5
+        col = scale(col, fr.outputs[0])
+        if snowy:   # painted depth on big snow planes: darker toward the bottom of the frame
+            tc = n.new("ShaderNodeTexCoord")
+            sep = n.new("ShaderNodeSeparateXYZ")
+            L(tc.outputs["Window"], sep.inputs[0])
+            sg = n.new("ShaderNodeMapRange")
+            L(sep.outputs["Y"], sg.inputs["Value"])
+            sg.inputs["To Min"].default_value, sg.inputs["To Max"].default_value = 0.8, 1.03
+            col = scale(col, sg.outputs[0])
+        # warm lamp light: faces turned to the lamp and near it get a warm cel band (no blown-out glow)
+        lv = n.new("ShaderNodeVectorMath")
+        lv.operation = "SUBTRACT"
+        lv.inputs[0].default_value = tuple(LAMP_AT)
+        L(geo.outputs["Position"], lv.inputs[1])
+        ln = n.new("ShaderNodeVectorMath")
+        ln.operation = "NORMALIZE"
+        L(lv.outputs[0], ln.inputs[0])
+        dot = n.new("ShaderNodeVectorMath")
+        dot.operation = "DOT_PRODUCT"
+        L(ln.outputs[0], dot.inputs[0])
+        L(geo.outputs["Normal"], dot.inputs[1])
+        ll = n.new("ShaderNodeVectorMath")
+        ll.operation = "LENGTH"
+        L(lv.outputs[0], ll.inputs[0])
+        near = n.new("ShaderNodeMapRange")
+        L(ll.outputs["Value"], near.inputs["Value"])
+        near.inputs["From Min"].default_value, near.inputs["From Max"].default_value = 0.3, 2.6
+        near.inputs["To Min"].default_value, near.inputs["To Max"].default_value = 1.0, 0.0
+        g = n.new("ShaderNodeGroup")
+        g.node_tree = lamp_on
+        amt = math("MULTIPLY", math("MULTIPLY", near.outputs[0], math("GREATER_THAN", dot.outputs["Value"], 0.15)), g.outputs[0])
+        band = n.new("ShaderNodeValToRGB")                  # cel steps: none / warm / warmer
+        cr = band.color_ramp
+        cr.interpolation = "CONSTANT"
+        cr.elements[0].position, cr.elements[0].color = 0.0, (0, 0, 0, 1)
+        cr.elements[1].position, cr.elements[1].color = 0.12, (0.42, 0.42, 0.42, 1)
+        cr.elements.new(0.5).color = (0.72, 0.72, 0.72, 1)
+        L(amt, band.inputs["Fac"])
+        warm = n.new("ShaderNodeVectorMath")
+        warm.operation = "MULTIPLY"
+        L(col, warm.inputs[0])
+        warm.inputs[1].default_value = (1.45, 0.98, 0.62)
+        mx = n.new("ShaderNodeMix")
+        mx.data_type = "RGBA"
+        L(band.outputs["Color"], mx.inputs["Factor"])
+        L(col, mx.inputs[6])
+        L(warm.outputs[0], mx.inputs[7])
+        L(mx.outputs[2], mul.inputs[0])
+
+    def _far_navy(self, m):
+        """block seams are soft ice-blue up close, and turn navy as the camera pulls back so the whole igloo reads
+        as one crisp drawn silhouette in the far diorama (C17, review rmxli2nkp note 1)"""
+        nt = m.node_tree
+        em = next(x for x in nt.nodes if x.type == "EMISSION")
+        at = nt.nodes.new("ShaderNodeAttribute")
+        at.attribute_type, at.attribute_name = "VIEW_LAYER", "ink"
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        nt.links.new(at.outputs["Fac"], mr.inputs["Value"])
+        mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 2.0, 5.0
+        mx = nt.nodes.new("ShaderNodeMix")
+        mx.data_type = "RGBA"
+        nt.links.new(mr.outputs[0], mx.inputs["Factor"])
+        mx.inputs[6].default_value = srgb(INK_ICE)
+        mx.inputs[7].default_value = srgb(INK)
+        nt.links.new(mx.outputs[2], em.inputs["Color"])
 
     # ---- materials
     def cel(self, color, sv=None, tex="paint"):
@@ -401,9 +538,25 @@ class Scene(B.Scene):
         return self.ts.material(color, sv, "paint")
 
     def smooth_puffs(self):
-        """air puffs and bubbles: round, smooth spheres (the blockout used 8-sided ones)"""
+        """air puffs: little lumpy clouds, every one a different shape (rmxli2nkp); bubbles: smooth round balls"""
+        r = random.Random(4242)
         for o in bpy.data.objects:
-            if o.type == "MESH" and o.name.startswith(("ColdAir", "ColdPool", "ColdGustAir", "WarmAir", "Pocket")):
+            if o.type != "MESH":
+                continue
+            if o.name.startswith(("ColdAir", "ColdPool", "ColdGustAir", "WarmAir")):
+                lo, hi = bbox(o)
+                c = Vector([(lo[i] + hi[i]) / 2 for i in range(3)])
+                R = max(hi[i] - lo[i] for i in range(3)) / 2
+                V, Fc = [], []
+                lobes = [(Vector((0, 0, 0)), 1.0)] + [(Vector((r.uniform(-1, 1), r.uniform(-0.7, 0.7), r.uniform(-0.5, 0.6))).normalized()
+                                                        * R * r.uniform(0.55, 0.85), r.uniform(0.55, 0.8)) for _ in range(r.randint(2, 4))]
+                for off, k in lobes:
+                    v, f = ellipsoid_vf(c + off, (R * k * r.uniform(0.9, 1.15), R * k * r.uniform(0.85, 1.1), R * k * r.uniform(0.75, 1.0)), 14, 8)
+                    base = len(V)
+                    V += v
+                    Fc += [tuple(base + i for i in fc) for fc in f]
+                swap_mesh(o, V, Fc)
+            elif o.name.startswith("Pocket"):
                 lo, hi = bbox(o)
                 swap_mesh(o, *ellipsoid_vf([(lo[i] + hi[i]) / 2 for i in range(3)], [(hi[i] - lo[i]) / 2 for i in range(3)], 16, 10))
 
@@ -411,7 +564,8 @@ class Scene(B.Scene):
         o.data.materials.append(ink or self.t.ink)
         mod = o.modifiers.new("Outline", "SOLIDIFY")
         mod.thickness, mod.offset = k, 1.0
-        mod.use_flip_normals, mod.use_rim, mod.use_even_offset = True, False, True
+        mod.use_flip_normals, mod.use_rim, mod.use_even_offset = True, False, False   # even offset spikes (C20)
+        o["ink_k"] = k
         mod.material_offset = len(o.data.materials) - 1
 
     def glow(self, color, strength):
@@ -419,6 +573,52 @@ class Scene(B.Scene):
         if key not in self.t._cache:
             self.t._cache[key] = self.t.glow(color, strength)
         return self.t._cache[key]
+
+    def glow_grad(self, cols, strength, radial=None):
+        """emission with a gradient (C18, review rmxli2nkp): bright core -> deeper rim, so a tube reads as a tube
+        and a puff as a ball. radial=(centre, radius): a flat ring/disc instead fades from its centre outwards"""
+        key = ("grad", cols, strength, radial and str(tuple(radial[0])), radial and round(radial[1], 3))
+        if key in self.t._cache:
+            return self.t._cache[key]
+        m = bpy.data.materials.new("GlowGrad_" + cols[1])
+        nt = m.node_tree
+        nt.nodes.clear()
+        n, L = nt.nodes, nt.links.new
+        if radial:
+            d = n.new("ShaderNodeVectorMath")
+            d.operation = "DISTANCE"
+            if radial[0] == "obj":                            # object space: centred on the object's origin
+                L(n.new("ShaderNodeTexCoord").outputs["Object"], d.inputs[0])
+                d.inputs[1].default_value = (0, 0, 0)
+            else:
+                L(n.new("ShaderNodeNewGeometry").outputs["Position"], d.inputs[0])
+                d.inputs[1].default_value = tuple(radial[0])
+            mr = n.new("ShaderNodeMapRange")
+            L(d.outputs["Value"], mr.inputs["Value"])
+            mr.inputs["From Max"].default_value = radial[1]
+            fac = mr.outputs[0]
+        else:
+            lw = n.new("ShaderNodeLayerWeight")
+            lw.inputs["Blend"].default_value = 0.45
+            inv = n.new("ShaderNodeMath")
+            inv.operation = "SUBTRACT"
+            inv.inputs[0].default_value = 1.0
+            L(lw.outputs["Facing"], inv.inputs[1])            # 0 at the centre, 1 at the rim
+            fac = inv.outputs[0]
+        rmp = n.new("ShaderNodeValToRGB")
+        cr = rmp.color_ramp
+        cr.elements[0].position, cr.elements[0].color = 0.0, srgb(cols[0])
+        cr.elements[1].position, cr.elements[1].color = 1.0, srgb(cols[2])
+        e = cr.elements.new(0.45)
+        e.color = srgb(cols[1])
+        L(fac, rmp.inputs["Fac"])
+        em = n.new("ShaderNodeEmission")
+        em.inputs["Strength"].default_value = strength
+        L(rmp.outputs["Color"], em.inputs["Color"])
+        out = n.new("ShaderNodeOutputMaterial")
+        L(em.outputs[0], out.inputs["Surface"])
+        self.t._cache[key] = m
+        return m
 
     def strata(self, base):
         """snow layers on every cut face, banded by world height (cel-flat bands with a wavy edge)"""
@@ -475,16 +675,17 @@ class Scene(B.Scene):
         crack = n.new("ShaderNodeMath")
         crack.operation = "LESS_THAN"
         L(vo.outputs["Distance"], crack.inputs[0])
-        crack.inputs[1].default_value = 0.0035
+        crack.inputs[1].default_value = 0.0025
         mix = n.new("ShaderNodeMix")
         mix.data_type = "RGBA"
         L(crack.outputs[0], mix.inputs["Factor"])
         L(src, mix.inputs[6])
-        mix.inputs[7].default_value = srgb("#3a8cc2")          # open leads: dark turquoise water
+        mix.inputs[7].default_value = srgb("#2c5788")          # open leads: darker water, low contrast (background)
         L(mix.outputs[2], mul.inputs[0])
         return m
 
     def aurora_mat(self):
+        """v2 (rmxli2nkp): many hues along the curtain, vertical rays, and a soft falloff on every edge (no hard cut)"""
         m = bpy.data.materials.new("AuroraGlow")
         m.surface_render_method = "BLENDED"
         nt = m.node_tree
@@ -493,22 +694,68 @@ class Scene(B.Scene):
         tc = n.new("ShaderNodeTexCoord")
         sep = n.new("ShaderNodeSeparateXYZ")
         L(tc.outputs["Generated"], sep.inputs[0])
-        rmp = n.new("ShaderNodeValToRGB")
-        cr = rmp.color_ramp
-        cr.elements[0].position, cr.elements[0].color = 0.0, srgb("#5dffb0")
-        cr.elements[1].position, cr.elements[1].color = 0.55, srgb("#3fd9ff")
-        e = cr.elements.new(1.0)
-        e.color = srgb("#a46dff")
-        L(sep.outputs["Z"], rmp.inputs["Fac"])
-        fade = n.new("ShaderNodeMapRange")                  # bright curtain foot, soft top
-        L(sep.outputs["Z"], fade.inputs["Value"])
-        fade.inputs["To Min"].default_value, fade.inputs["To Max"].default_value = 0.85, 0.0
+        hue = n.new("ShaderNodeValToRGB")                 # along the curtain
+        cr = hue.color_ramp
+        stops = [(0.0, "#3dffa0"), (0.22, "#35e6ff"), (0.45, "#5a7dff"), (0.62, "#b45cff"), (0.8, "#ff5cc8"), (1.0, "#46ffb0")]
+        cr.elements[0].position, cr.elements[0].color = stops[0][0], srgb(stops[0][1])
+        cr.elements[1].position, cr.elements[1].color = stops[-1][0], srgb(stops[-1][1])
+        for pos, c in stops[1:-1]:
+            cr.elements.new(pos).color = srgb(c)
+        L(sep.outputs["X"], hue.inputs["Fac"])
+        top = n.new("ShaderNodeValToRGB")                 # up the curtain: hue -> pale violet tips
+        tr_ = top.color_ramp
+        tr_.elements[0].position, tr_.elements[0].color = 0.0, (1, 1, 1, 1)
+        tr_.elements[1].position, tr_.elements[1].color = 1.0, srgb("#d9b8ff")
+        L(sep.outputs["Z"], top.inputs["Fac"])
+        col = n.new("ShaderNodeMix")
+        col.data_type, col.blend_type = "RGBA", "MULTIPLY"
+        col.inputs["Factor"].default_value = 0.6
+        L(hue.outputs["Color"], col.inputs[6])
+        L(top.outputs["Color"], col.inputs[7])
+
+        def band(sock, a, b, c, d):                       # 0 outside [a, d], 1 inside [b, c], smooth ramps between
+            rise = n.new("ShaderNodeMapRange")
+            rise.interpolation_type = "SMOOTHSTEP"
+            L(sock, rise.inputs["Value"])
+            rise.inputs["From Min"].default_value, rise.inputs["From Max"].default_value = a, b
+            fall = n.new("ShaderNodeMapRange")
+            fall.interpolation_type = "SMOOTHSTEP"
+            L(sock, fall.inputs["Value"])
+            fall.inputs["From Min"].default_value, fall.inputs["From Max"].default_value = c, d
+            fall.inputs["To Min"].default_value, fall.inputs["To Max"].default_value = 1.0, 0.0
+            mm = n.new("ShaderNodeMath")
+            mm.operation = "MULTIPLY"
+            L(rise.outputs[0], mm.inputs[0])
+            L(fall.outputs[0], mm.inputs[1])
+            return mm.outputs[0]
+        vz = band(sep.outputs["Z"], 0.0, 0.18, 0.35, 1.0)    # bright low hem, long soft fade upward
+        vx = band(sep.outputs["X"], 0.0, 0.15, 0.85, 1.0)    # the ends dissolve
+        wv = n.new("ShaderNodeTexWave")                      # vertical rays
+        wv.inputs["Scale"].default_value = 9.0
+        wv.inputs["Distortion"].default_value = 3.0
+        L(tc.outputs["Generated"], wv.inputs["Vector"])
+        ray = n.new("ShaderNodeMath")
+        ray.operation = "MULTIPLY_ADD"
+        L(wv.outputs["Fac"], ray.inputs[0])
+        ray.inputs[1].default_value, ray.inputs[2].default_value = 0.45, 0.55
+        a = n.new("ShaderNodeMath")
+        a.operation = "MULTIPLY"
+        L(vz, a.inputs[0])
+        L(vx, a.inputs[1])
+        a2 = n.new("ShaderNodeMath")
+        a2.operation = "MULTIPLY"
+        L(a.outputs[0], a2.inputs[0])
+        L(ray.outputs[0], a2.inputs[1])
+        a3 = n.new("ShaderNodeMath")
+        a3.operation = "MULTIPLY"
+        L(a2.outputs[0], a3.inputs[0])
+        a3.inputs[1].default_value = 0.85
         em = n.new("ShaderNodeEmission")
-        em.inputs["Strength"].default_value = 2.2
-        L(rmp.outputs["Color"], em.inputs["Color"])
+        em.inputs["Strength"].default_value = 1.8
+        L(col.outputs[2], em.inputs["Color"])
         tr = n.new("ShaderNodeBsdfTransparent")
         mx = n.new("ShaderNodeMixShader")
-        L(fade.outputs[0], mx.inputs["Fac"])
+        L(a3.outputs[0], mx.inputs["Fac"])
         L(tr.outputs[0], mx.inputs[1])
         L(em.outputs[0], mx.inputs[2])
         out = n.new("ShaderNodeOutputMaterial")
@@ -535,7 +782,7 @@ class Scene(B.Scene):
         k = n.new("ShaderNodeMath")
         k.operation = "MULTIPLY"
         L(p.outputs[0], k.inputs[0])
-        k.inputs[1].default_value = 0.55
+        k.inputs[1].default_value = 0.22                 # rmxli2nkp: a soft warm haze, never a blown-out blob
         em = n.new("ShaderNodeEmission")
         em.inputs["Color"].default_value = srgb("#ff9a2e")
         em.inputs["Strength"].default_value = 1.4
@@ -597,23 +844,24 @@ class Scene(B.Scene):
                        "eye": (self.glow(INK, 1.0), None, 0), "shine": (self.glow("#ffffff", 1.0), None, 0),
                        "blush": (self.glow("#ff9a9a", 1.0), None, 0), "nose": (self.cel("#e6a07c", 0.6), None, 0),
                        "white": (self.cel("#f4f6fa", 0.7), t.ink, 0.012), "dog": (self.cel(COL["dog"], None, "grass"), t.ink, 0.012),
-                       "boulder": (self.cel("#c9ecfa", 0.62, "stone"), self.ink_ice, 0.03),
-                       "floe": (self.snowcel("#f2f8ff", 0.8), None, 0), "drift": (self.snowcel(COL["snow"], SV["snow"]), None, 0),
-                       "halo": (halo, None, 0), "star": (self.glow("#fff6d8", 3.0), None, 0)}[st]
+                       "boulder": (self.cel("#8db3d8", 0.62, "stone"), self.ink_ice, 0.02),
+                       "floe": (self.snowcel("#a9bedd", 0.8), None, 0), "drift": (self.snowcel(COL["snow"], SV["snow"]), None, 0),
+                       "halo": (halo, None, 0), "star": (self.glow("#fff6d8", 2.4), None, 0)}[st]
                 m, ink, k = new
                 o.data.materials.clear()
                 o.data.materials.append(m)
             elif key0 and key0.endswith("Mat") and mats[0].animation_data:     # alpha-faded blockout materials
                 old = mats[0]
-                if nm in ("FrontDome", "FrontArch"):
-                    base, ink, k = self.snowcel(COL["block"], SV["block"]), self.ink_ice, 0.012
+                if nm in ("FrontDome", "FrontArch"):              # the subject's silhouette: navy ink (C17)
+                    base, ink, k = self.snowcel(COL["block"], SV["block"]), t.ink, 0.016
                 elif nm == "FrontGround":
                     base = strata
                 elif nm == "PlatformGlow":
-                    base = self.glow("#ffb347", 1.2)
-                else:                                           # heat rings, lamp flash
-                    base = self.glow(GLOW["heatring"][0], GLOW["heatring"][1])
-                method = "DITHERED" if nm.startswith("Front") else "BLENDED"
+                    base = self.glow_grad(("#ffe2a0", "#ffb347", "#ff7a30"), 1.0, (LAMP_AT, 1.9))
+                else:                                           # heat rings, lamp flash: hot inner edge, cooler outside
+                    rmax = max(v.co.length for v in o.data.vertices)
+                    base = self.glow_grad(GLOW["heatring"][0], GLOW["heatring"][1], ("obj", rmax))
+                method = "DITHERED" if nm in ("FrontDome", "FrontArch") else "BLENDED"   # a blended box fades without grain
                 o.data.materials[0] = self.with_alpha(base, old, method)
                 if ink:
                     ink = ink_alpha.setdefault(nm, self.with_alpha(ink, old, method))
@@ -625,17 +873,17 @@ class Scene(B.Scene):
                     if kname == "aurora":
                         new = aur
                     elif nm.startswith(("Flake", "Crystal")):
-                        new = self.glow("#eef8ff", 1.4)
+                        new = self.glow_grad(*GLOW["flake"])
                     elif nm.startswith("Pocket"):
                         new, ink, k = self.cel("#9fdcff", 0.75), self.ink_ice, 0.006
                     elif nm.startswith("Grain"):
                         new, ink, k = self.cel("#ffffff", 0.8), self.ink_ice, 0.006
                     elif nm == "LensBack":
                         new = self.cel("#24477a", 0.7)
-                    elif nm == "LensRing":
-                        new, ink, k = self.cel("#e8f1ff", 0.7), t.ink, 0.01
+                    elif nm == "LensRing":                        # rmxli2nkp: a bold bezel that never melts into the snow
+                        new, ink, k = self.glow_grad(("#ffffff", "#7fe3ff", "#1b8fd6"), 1.4), t.ink, 0.03
                     elif kname in GLOW:
-                        new = self.glow(*GLOW[kname])
+                        new = self.glow_grad(*GLOW[kname])
                     elif nm == "Sea":
                         new = sea
                     elif nm == "Ground":
@@ -667,6 +915,16 @@ class Scene(B.Scene):
                     p.use_smooth = True
 
 
+def _drive(target, path, expr, scene):
+    fc = target.driver_add(path)
+    d = fc.driver
+    d.type = "SCRIPTED"
+    v = d.variables.new()
+    v.name, v.type = "ink", "SINGLE_PROP"
+    v.targets[0].id_type, v.targets[0].id, v.targets[0].data_path = "SCENE", scene, '["ink"]'
+    d.expression = expr                                     # a simple expression: runs without Python auto-exec
+
+
 def setup_render(scene, width=1080, height=1920, fps=30, samples=16):
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x, scene.render.resolution_y = width, height
@@ -679,7 +937,7 @@ def setup_render(scene, width=1080, height=1920, fps=30, samples=16):
     scene.render.film_transparent = False
 
 
-GRADE = {"contrast": 1.08, "saturation": 1.12, "vignette": 0.2, "grain": 0.015, "bloom": 0.55, "bloom_thr": 0.78}
+GRADE = {"contrast": 1.08, "saturation": 1.12, "vignette": 0.2, "grain": 0.015, "bloom": 0.4, "bloom_thr": 0.9}
 
 
 def export_meta(path, cam):

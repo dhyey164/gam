@@ -143,7 +143,7 @@ def check_zfight(mod, frames, tol=0.0025, min_area=4e-4):
             N = M.to_3x3().inverted_safe().transposed()
             mats = [m.name if m else "" for m in o.data.materials]
             for poly in me.polygons:
-                if mats and poly.material_index < len(mats) and mats[poly.material_index] == "Ink":
+                if mats and poly.material_index < len(mats) and mats[poly.material_index].startswith("Ink"):   # ink hulls
                     continue
                 if poly.area * (abs(sc.x * sc.y * sc.z) ** (2 / 3)) < min_area:
                     continue
@@ -532,13 +532,106 @@ def check_frames(folder, ratio=4.0):
         warn("frames", f"big change into frame {os.path.basename(fs[i + 1])}: {d[i] / med:.1f}x median, look at it")
 
 
+def check_facing(mod, pairs, step=4, max_deg=50.0):
+    """C19 (review rmxli2nkp): a character looks at what it reacts to (QA_FACING: (rig, target, f0, f1))"""
+    import bpy
+    from mathutils import Vector
+    scene = bpy.context.scene
+    bad = defaultdict(list)
+    for who, tgt, f0, f1 in pairs:
+        o, t = bpy.data.objects.get(who), bpy.data.objects.get(tgt)
+        if not o or not t:
+            fail("facing", f"QA_FACING names a missing object: {who} / {tgt}")
+            continue
+        for f in range(f0, f1 + 1, step):
+            scene.frame_set(f)
+            if min(o.matrix_world.to_scale()) < 0.05 or min(t.matrix_world.to_scale()) < 0.05:
+                continue
+            fwd = o.matrix_world.to_3x3() @ Vector((1, 0, 0))
+            d = t.matrix_world.translation - o.matrix_world.translation
+            fwd.z = d.z = 0
+            if fwd.length < 1e-6 or d.length < 1e-3:
+                continue
+            ang = math.degrees(fwd.angle(d))
+            if ang > max_deg:
+                bad[(who, tgt)].append((f, round(ang)))
+    for (who, tgt), fs in bad.items():
+        fail("facing", f"{who} looks {fs[0][1]} deg away from {tgt} on frames {fs[0][0]}..{fs[-1][0]} ({len(fs)} samples)")
+    print(f"facing: {len(pairs)} pairs, {len(bad)} looking away")
+
+
+def check_ink(mod, step=6, slack=3.0):
+    """C20 (review rmxli2nkp): ink hulls never spike (degenerate faces + even-offset Solidify -> long shards)"""
+    import bpy
+    from mathutils import Vector
+    scene = bpy.context.scene
+    objs = [o for o in bpy.data.objects if o.type == "MESH" and any(m.name == "Outline" for m in o.modifiers)]
+    bad = defaultdict(list)
+    for f in range(1, mod.FRAMES + 1, step):
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for o in objs:
+            if min(abs(x) for x in o.matrix_world.to_scale()) < 1e-2 or o.hide_render:
+                continue
+            mo = o.modifiers["Outline"]
+            ev = o.evaluated_get(dg)
+            me = ev.to_mesh()
+            mats = [m.name if m else "" for m in ev.data.materials] if ev.data else []
+            body, hull = set(), set()
+            for p in me.polygons:
+                ink = p.material_index < len(mats) and mats[p.material_index].startswith("Ink")
+                (hull if ink else body).update(p.vertices)
+            if body and hull:
+                vs = me.vertices
+                lo = Vector([min(vs[i].co[k] for i in body) for k in range(3)])
+                hi = Vector([max(vs[i].co[k] for i in body) for k in range(3)])
+                lim = slack * abs(mo.thickness) + 1e-3
+                out = 0.0
+                for i in hull:
+                    c = vs[i].co
+                    out = max(out, *(max(lo[k] - c[k], c[k] - hi[k], 0.0) for k in range(3)))
+                if out > lim:
+                    bad[o.name].append((f, round(out, 3)))
+            ev.to_mesh_clear()
+    for n, fs in bad.items():
+        fail("ink", f"{n}: outline spikes {max(x for _, x in fs)} m past the mesh on frames {fs[0][0]}..{fs[-1][0]}")
+    print(f"ink: {len(objs)} outlined objects, {len(bad)} with spikes")
+
+
+SHADED = ("ShaderNodeShaderToRGB", "ShaderNodeLayerWeight", "ShaderNodeFresnel", "ShaderNodeNewGeometry",
+          "ShaderNodeTexCoord", "ShaderNodeBsdfDiffuse", "ShaderNodeBsdfPrincipled", "ShaderNodeAttribute")
+
+
+def check_flat(mod):
+    """C18 (review rmxli2nkp): never a flat colour. Every visible material (styled stage) must vary across the
+    surface (cel shading, a gradient, a texture). Tiny decals listed in QA_FLAT_OK are exempt."""
+    import bpy
+    if bpy.context.scene.render.engine == "BLENDER_WORKBENCH":
+        print("flat: blockout (Workbench), skipped")
+        return
+    ok = tuple(getattr(mod, "QA_FLAT_OK", ()))
+    flat = defaultdict(list)
+    for o in bpy.data.objects:
+        if o.type not in ("MESH", "CURVE") or any(t in o.name for t in ok) or not o.data.materials:
+            continue
+        for m in o.data.materials:
+            if not m or m.name.startswith("Ink") or not m.node_tree:
+                continue
+            types = {n.bl_idname for n in m.node_tree.nodes}
+            if not any(t in SHADED or t.startswith("ShaderNodeTex") for t in types):
+                flat[m.name].append(o.name)
+    for m, os_ in flat.items():
+        fail("flat", f"material {m} is one flat colour (on {len(os_)} objects, e.g. {os_[0]}): add shading or a gradient")
+    print(f"flat: {len(flat)} flat materials")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene")
     ap.add_argument("--audio")
     ap.add_argument("--frames")
     ap.add_argument("--zframes", default="")
-    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead")
+    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat")
     a = ap.parse_args()
     skip = set(a.skip.split(","))
     if a.scene:
@@ -560,6 +653,12 @@ def main():
             check_camfeel(mod)
         if "dead" not in skip:
             check_dead(mod)
+        if "facing" not in skip and hasattr(mod, "QA_FACING"):
+            check_facing(mod, mod.QA_FACING)
+        if "ink" not in skip:
+            check_ink(mod)
+        if "flat" not in skip:
+            check_flat(mod)
     if a.audio:
         check_audio(a.audio)
     if a.frames:

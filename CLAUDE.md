@@ -57,6 +57,11 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 | C14 | **Never a dead moment.** While something slow happens (digging, walking), keep the explained flow moving on screen: dashes running along the flow curves, puffs cycling from the source. Something new must start on screen at least every 2 s (looping ambience such as snowfall is listed in the scene's `QA_AMBIENT` and doesn't count). | `check_dead` |
 | C15 | **No camera wiggle, no snap zooms.** No handheld float or shake (small back-and-forth drift in position or aim), and no lens change that a camera move doesn't compensate. Dolly-zooms and push-ins are fine. | `check_camfeel` |
 | C16 | **Big camera moves are one smooth curve.** A dive, pull-out or reveal is a single eased spiral (target, angle, log-distance and log-lens on one smootherstep), not a chain of waypoints, which pulses speed and reads as bumpy. No auto-roll inside these moves (review rmxlezc2u). The rest of the path gets a light Gaussian pass so waypoints don't start or stop hard; a beat the camera should rest on is a `"stop"` waypoint. | `check_camfeel` (bumps: a slow-down between two surges; turn-rate jerks) |
+| C17 | **One clear subject in every frame** (review rmxli2nkp). The audience always knows what to look at: the subject (here the igloo and the family) has the most contrast and a crisp ink silhouette at every distance (outline width scales with camera distance ÷ lens, so the far diorama still reads as a drawn igloo; seams turn navy when far). The background only complements it: dimmer, lower contrast, less saturated, fading with distance from the subject. | *Manual: still of every beat*; ink scaling in the style file |
+| C18 | **Never a flat colour** (review rmxli2nkp). Every surface and every effect shows its form: cel shading, a gradient or a texture. Flow curves are tubes with a bright core and a deeper rim; air puffs are lumpy little clouds, each a different shape, with a gradient; rings fade from their centre; big snow planes get a painted depth gradient; aurora has many hues and soft edges. Only tiny decals (eyes, catchlights, blush, stars) may be flat. | `check_flat` (`QA_FLAT_OK` lists the decals) |
+| C19 | **Characters look at what they react to** (review rmxli2nkp: the family faced away from the lamp because the lamp drifted). Every object holds its pose until its next action: add hold keys so Bezier curves never drift it toward a far-off later key. | `check_facing` (scene `QA_FACING`: rig, target, frame range) |
+| C20 | **No stretched or spiky geometry** (review rmxli2nkp: a long shard off the key block). Ink hulls never use even-offset Solidify (it spikes on degenerate faces such as a dome's crown pole); blocks that morph stay well-formed at every frame. | `check_ink` (a hull may not reach > 3× its thickness past its mesh) |
+| C21 | **Light the characters, don't blow them out** (review rmxli2nkp). A practical light (lamp, fire) gives a warm cel band on faces turned to it and a soft haze, never a white-hot glare; bloom only on small emissive bits. | *Manual: still of the light beat* |
 
 ## Art direction (taste: the defaults for every new video)
 
@@ -73,6 +78,11 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 - **Exaggerate the payoffs:** squash and stretch on reveals (a lamp igniting overshoots), shockwave rings, heat
   lines, glows. Show abstract facts as cute graphics (heat = wavy red noodles bouncing off a wall; a snowflake
   outside stays perfect = heat didn't escape).
+- **Time of day** (review rmxli2nkp): a polar / Antarctic story stays in night all through (deep blue gradient sky, stars,
+  aurora); the night makes the lit subject and foreground stand out. No day/night flips unless the script needs one.
+- **Insets and lenses** (review rmxli2nkp): a magnifier or inset circle gets a bold bezel (navy ink + a bright cyan ring)
+  so it never melts into the snow behind it.
+- **Aurora:** many hues (green, cyan, blue, violet, pink), vertical rays, a soft falloff on every edge, never a hard cut.
 - **Show physics as the thing itself:** trapped air = round, wobbling bubbles between snow grains (not flat
   discs); warm air circulates along the inside of the walls; ice crystals outside are small and drift down slowly.
 - **Interiors are roomy and cozy:** space to sit, furs, rugs, cushions, lamp glow. Pits and trenches stay modest.

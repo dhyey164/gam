@@ -75,6 +75,8 @@ QA_ZFRAMES = [30, 140, 230, 330, 440, 560, 680, 780, 860]
 QA_MOVERS = tuple(f"{n}{p}" for n in ("Builder", "Partner", "Child") for p in ("Hood", "Face"))   # heads (C11)
 QA_SOLIDS = ("Block",)                          # ...never inside the dome blocks (review rmxlezc2u)
 QA_AMBIENT = ("Flake",)                         # looping blizzard: not "something new" for the dead-moment check
+QA_FACING = [(n, "LampRoot", a, b) for n in ("Builder", "Partner", "Child")       # rmxli2nkp: they look at the lamp
+             for a, b in ((1, REW0 + 4), (B_BODY + 8, B_END - 8))]
 rnd = random.Random(16)
 
 # ---- set dimensions (metres). Dome centre on the cut plane y=0; tunnel runs to -x.
@@ -611,7 +613,7 @@ class Scene:
         self.lamp_arrive = a0 + 106
         # the builder joins them
         pos, yaw = seats["Builder"]
-        self.travel(b, [(a0 + 92, stand, -90), (a0 + 106, pos, -90)])
+        self.travel(b, [(a0 + 92, stand, -90), (a0 + 106, pos, yaw)])    # turns to the lamp (rmxli2nkp)
         self.pose(b, a0 + 106, "stand")
         self.pose(b, a0 + 114, "sit")
         # body heat + lamp: hands out to the warmth, then settle
@@ -629,6 +631,7 @@ class Scene:
         _ = tail
         spot = (RAMP_X - 0.6, 1.05, 0.0)
         key(dog, "location", 1, spot)
+        key(dog, "location", REW0 + 12, spot)               # hold until it vanishes (no drift, rmxli2nkp)
         kscale(dog, 1, (1, 1, 0.6))
         shrink(dog, REW0 + 6, 6, full=(1, 1, 0.6))
         key(dog, "location", B_AIR + 26, (-7.2, 0.9, 0.0))
@@ -651,6 +654,7 @@ class Scene:
             key(lamp, "location", f, tuple(p.matrix_world @ Vector((0.28, -0.22, 0.45))), "LINEAR")
         key(lamp, "location", self.lamp_arrive + 8, tuple(LAMP), "BEZIER")
         key(lamp, "location", 1, tuple(LAMP), "BEZIER")
+        key(lamp, "location", REW0 + 11, tuple(LAMP), "BEZIER")   # review rmxli2nkp: hold (it drifted toward the carry path)
         kscale(lamp, 1, 1.0)
         shrink(lamp, REW0 + 5, 6)
         kscale(lamp, B_AIR + 27, HIDE)
@@ -944,15 +948,19 @@ class Scene:
                 key(o, "location", f, tuple(pool + Vector((0.03 * math.sin(f * 0.2 + i), 0, 0.02 * math.sin(f * 0.13 + i)))))
         EVENTS.extend([(B_COLD + 6, "whoosh"), (B_DOOR, "nope"), (B_SINK + 4, "whoosh")])
         # warm: a fountain from the lamp, then it gathers under the dome
-        for i in range(26):
-            o = uv_sphere(f"WarmAir{i:02d}", 0.075, "warm", seg=8, ring=5)
-            ang = rnd.uniform(0.15, math.pi - 0.15)
-            r = rnd.uniform(0.3, 1.15)
-            spot = Vector((CX + r * math.cos(ang), rnd.uniform(0.15, 1.1), rnd.uniform(1.05, 1.6)))
+        wr = random.Random(2616)
+        spots = []
+        while len(spots) < 34:                          # v5: a cloud filling the whole dome, not a clump
+            sp = Vector((CX + wr.uniform(-1.6, 1.6), wr.uniform(0.15, 1.5), wr.uniform(0.55, 1.75)))
+            if (sp - Vector((CX, 0, 0))).length < RI - 0.32 and all((sp - q).length > 0.22 for q in spots):
+                spots.append(sp)
+        for i in range(34):
+            o = uv_sphere(f"WarmAir{i:02d}", 0.075 * wr.uniform(0.75, 1.35), "warm", seg=8, ring=5)
+            spot = spots[i]
             key(o, "location", 1, tuple(spot), "BEZIER")
             kscale(o, 1, 1.0)
             shrink(o, REW0 + 1 + i % 5, 6)
-            s = B_LAMP + 3 + i
+            s = B_LAMP + 3 + int(i * 0.8)
             src = LAMP + Vector((0, 0, 0.2))
             key(o, "location", s - 1, tuple(src), "BEZIER")
             kscale(o, s - 1, HIDE)
