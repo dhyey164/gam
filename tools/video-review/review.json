@@ -4,65 +4,65 @@
  "frames": 878,
  "mode": "stills",
  "stills": {
-  "name": "igloo styleframes v1",
+  "name": "igloo styleframes v2",
   "items": [
    {
-    "file": "stills/0001.jpg",
+    "file": "stills/v2_0001.jpg",
     "frame": 1,
     "label": "Opening diorama"
    },
    {
-    "file": "stills/0125.jpg",
+    "file": "stills/v2_0125.jpg",
     "frame": 125,
     "label": "X-ray: +16 \u00b0C inside"
    },
    {
-    "file": "stills/0240.jpg",
+    "file": "stills/v2_0240.jpg",
     "frame": 240,
     "label": "Cutting blocks"
    },
    {
-    "file": "stills/0330.jpg",
+    "file": "stills/v2_0330.jpg",
     "frame": 330,
     "label": "Rising spiral"
    },
    {
-    "file": "stills/0362.jpg",
+    "file": "stills/v2_0362.jpg",
     "frame": 362,
     "label": "Key block"
    },
    {
-    "file": "stills/0420.jpg",
+    "file": "stills/v2_0420.jpg",
     "frame": 420,
     "label": "Trapped air"
    },
    {
-    "file": "stills/0520.jpg",
+    "file": "stills/v2_0520.jpg",
     "frame": 520,
     "label": "Cold air at the door"
    },
    {
-    "file": "stills/0590.jpg",
+    "file": "stills/v2_0590.jpg",
     "frame": 590,
     "label": "Door sits low"
    },
    {
-    "file": "stills/0650.jpg",
+    "file": "stills/v2_0650.jpg",
     "frame": 650,
     "label": "Cold trap"
    },
    {
-    "file": "stills/0700.jpg",
+    "file": "stills/v2_0700.jpg",
     "frame": 700,
     "label": "Body heat"
    },
    {
-    "file": "stills/0716.jpg",
+    "file": "stills/v2_0716.jpg",
     "frame": 716,
     "label": "Lamp ignites"
    },
    {
-    "file": "stills/0800.jpg",
+    "file": "stills/v2_0800.jpg",
     "frame": 800,
     "label": "Cozy ending + aurora"
    }
