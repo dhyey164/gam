@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Video review</title>
-<meta name="claude:search" content="A frame-accurate video review room for animation playblasts. Play, scrub and step frame by frame, pause, draw arrows, circles, boxes and pen marks on the frame, and pin a written note with reference images to that exact moment. Notes line up on the timeline and are sent to Claude as precise feedback. Looks like a dark editing suite with a vertical player and a notes column.">
+<meta name="claude:search" content="A frame-accurate video review room for animation playblasts and styleframes (stills reviewed one by one, each approved or marked for fixes). Play, scrub and step frame by frame, pause, draw arrows, circles, boxes and pen marks on the frame, and pin a written note with reference images to that exact moment. Notes line up on the timeline and are sent to Claude as precise feedback. Looks like a dark editing suite with a vertical player and a notes column.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -68,18 +68,43 @@ textarea{width:100%;min-height:84px;resize:vertical;padding:10px;border-radius:1
 .note button{min-height:32px;padding:0 10px}
 #status{min-height:20px}
 kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+#modes{display:flex;gap:6px;margin-left:auto}
+#still{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;background:#000;display:block}
+#strip{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scroll-snap-type:x proximity}
+.th{position:relative;flex:0 0 auto;width:64px;padding:0;min-height:0;border-radius:8px;border:2px solid var(--line);background:#000;overflow:hidden;scroll-snap-align:center}
+.th img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block}
+.th.cur{border-color:var(--ink)}
+.th.ok::after,.th.fix::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--ok)}.th.fix::after{background:#ffd400}
+.th .n{position:absolute;top:2px;left:2px;min-width:18px;padding:0 4px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;font-weight:600;line-height:18px}
+.th .k{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;font-weight:600;text-shadow:0 1px 2px #000}
+#vbtns button.ok.on{background:var(--ok);border-color:var(--ok);color:#111}
+#vbtns button.fix.on{background:#ffd400;border-color:#ffd400;color:#111}
+#slab{font-weight:600}
+.note .stag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.1);font-size:12px}
+[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>Video review</h1><span id="vname">loading…</span></header>
+<header><h1>Video review</h1><span id="vname">loading…</span><span id="modes" hidden><button id="mvideo">Video</button><button id="mstills">Styleframes</button></span></header>
 <main>
 <section>
   <div id="stagewrap"><div id="stage">
     <video id="v" preload="auto" playsinline></video>
+    <img id="still" alt="" hidden>
     <canvas id="ink"></canvas>
     <div id="hint">Pause, then draw on the frame</div>
   </div></div>
+  <div id="sctl" hidden>
+    <div id="strip" role="listbox" aria-label="Styleframes"></div>
+    <div class="row">
+      <button id="sprev" title="Previous styleframe ( ← )">← Prev</button>
+      <span id="slab"></span>
+      <button id="snext" title="Next styleframe ( → )">Next →</button>
+      <span id="vbtns" class="row" style="margin:0 0 0 auto"><button class="ok" id="vok" title="Approve this styleframe ( A )">Approve</button><button class="fix" id="vfix" title="Needs fixes ( F )">Needs fixes</button></span>
+    </div>
+  </div>
+  <div id="vctl">
   <div id="bar"><div id="track"></div><div id="fill"></div><div id="bands"></div><div id="rng"></div><div id="pins"></div><div id="head"></div></div>
   <div class="row" id="rangerow">
     <button id="rin" title="Start the range at this frame ( I )">Mark in</button>
@@ -98,6 +123,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     </select>
     <button id="loop" class="on" title="Loop">Loop</button>
     <span id="time">00:00.00 / 00:00.00</span>
+  </div>
   </div>
   <div class="row" id="tools">
     <button data-t="pen">Pen</button><button data-t="arrow">Arrow</button><button data-t="circle" class="on">Circle</button><button data-t="box">Box</button>
@@ -120,7 +146,8 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     <div class="row"><button id="send" class="go" disabled>Send to Claude</button><button id="copy">Copy as text</button></div>
     <div id="status" class="muted"></div>
   </div>
-  <p class="muted">Keys: <kbd>space</kbd> play · <kbd>,</kbd> <kbd>.</kbd> frame · <kbd>[</kbd> <kbd>]</kbd> second · <kbd>I</kbd> <kbd>O</kbd> range in/out · <kbd>Shift</kbd>+drag timeline = range · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo</p>
+  <p class="muted" id="skeys" hidden>Keys: <kbd>←</kbd> <kbd>→</kbd> previous / next styleframe · <kbd>A</kbd> approve · <kbd>F</kbd> needs fixes · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo</p>
+  <p class="muted" id="vkeys">Keys: <kbd>space</kbd> play · <kbd>,</kbd> <kbd>.</kbd> frame · <kbd>[</kbd> <kbd>]</kbd> second · <kbd>I</kbd> <kbd>O</kbd> range in/out · <kbd>Shift</kbd>+drag timeline = range · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo</p>
 </aside>
 </main>
 <script>
@@ -134,22 +161,27 @@ let notes = []          // {id, frame, text, strokes, thumb}
 let pend = {frame:-1, strokes:[]}  // marks drawn but not yet in a note
 let drag = null, db = null, comments = null
 let range = null        // {a, b}: frames of the range being marked (inclusive)
-let hist = [], fut = [] // undo / redo: snapshots of {notes, pend, range}
-const KEY = () => 'vreview:' + meta.name
+let hist = [], fut = [] // undo / redo: snapshots of {notes, pend, range, verdict}
+let mode = 'video'      // 'video' or 'stills' (one styleframe at a time)
+let set = null, si = 0, verdict = {}   // stills: {name, items:[{file, frame, label}]}, current index, frame -> 'ok' | 'fix'
+const ST = () => mode === 'stills'
+const KEY = () => 'vreview:' + (ST() ? 'stills:' + set.name : meta.name)
+const cur = () => set.items[si]
 
-const fr = () => Math.min(meta.frames - 1, Math.max(0, Math.floor(v.currentTime * meta.fps + 1e-4)))
+const fr = () => ST() ? cur().frame : Math.min(meta.frames - 1, Math.max(0, Math.floor(v.currentTime * meta.fps + 1e-4)))
 const ts = f => { const s = f / meta.fps; return String(Math.floor(s/60)).padStart(2,'0') + ':' + (s%60).toFixed(2).padStart(5,'0') }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const seek = f => { v.pause(); f = Math.max(0, Math.min(meta.frames - 1, Math.round(f))); v.currentTime = (f + 0.5) / meta.fps; tick() }
-const span = n => n.end != null ? ts(n.start) + '–' + ts(n.end) + ' · f' + n.start + '–f' + n.end : ts(n.frame) + ' · f' + n.frame
+const seek = f => { if (ST()) { const i = set.items.findIndex(x => x.frame === f); if (i >= 0) showStill(i); return }
+  v.pause(); f = Math.max(0, Math.min(meta.frames - 1, Math.round(f))); v.currentTime = (f + 0.5) / meta.fps; tick() }
+const span = n => ST() ? stillName(n.frame) : n.end != null ? ts(n.start) + '–' + ts(n.end) + ' · f' + n.start + '–f' + n.end : ts(n.frame) + ' · f' + n.frame
 
 // ---------- undo / redo (Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y) ----------
-const snap = () => JSON.stringify({notes, pend, range})
+const snap = () => JSON.stringify({notes, pend, range, verdict})
 function commit(at) { hist.push({s: snap(), at: at == null ? fr() : at}); if (hist.length > 200) hist.shift(); fut = []; undoUi() }
 function restore(from, to, word) {
   if (!from.length) { status('Nothing to ' + word + '.'); return }
   const x = from.pop(); to.push({s: snap(), at: x.at})
-  const o = JSON.parse(x.s); notes = o.notes; pend = o.pend; range = o.range
+  const o = JSON.parse(x.s); notes = o.notes; pend = o.pend; range = o.range; verdict = o.verdict || {}
   save(); ui(); if (x.at !== fr() && x.at >= 0) seek(x.at)
   status(word === 'undo' ? 'Undone.' : 'Redone.'); undoUi()
 }
@@ -168,7 +200,7 @@ function shown() {
 }
 function redraw() {
   ctx.clearRect(0, 0, ink.width, ink.height)
-  if (!v.paused) return
+  if (!ST() && !v.paused) return
   const lw = Math.max(3, ink.width / 120)
   shown().forEach(s => shape(s, ink.width, ink.height, lw))
 }
@@ -199,6 +231,7 @@ ink.addEventListener('pointerup', end); ink.addEventListener('pointercancel', en
 
 // ---------- transport ----------
 function tick() {
+  if (ST()) { stillUi(); redraw(); return }
   const f = fr(), d = meta.frames / meta.fps
   $('time').textContent = ts(f) + ' · f' + f + ' / ' + ts(meta.frames)
   const pct = d ? (v.currentTime / d) * 100 : 0
@@ -267,6 +300,14 @@ document.addEventListener('keydown', e => {
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return }
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); redo(); return }
   if (mod || e.altKey) return
+  if (ST()) {
+    if (k === 'ArrowLeft' || k === ',') { e.preventDefault(); showStill(si - 1) }
+    else if (k === 'ArrowRight' || k === '.') { e.preventDefault(); showStill(si + 1) }
+    else if (k === 'a' || k === 'A') setVerdict('ok')
+    else if (k === 'f' || k === 'F') setVerdict('fix')
+    else if (k === 'u') undo()
+    return
+  }
   if (k === ' ') { e.preventDefault(); $('play').click() }
   else if (k === ',' || k === 'ArrowLeft') seek(fr() - (e.shiftKey ? meta.fps : 1))
   else if (k === '.' || k === 'ArrowRight') seek(fr() + (e.shiftKey ? meta.fps : 1))
@@ -288,7 +329,7 @@ $('clear').onclick = () => { if (pend.frame !== fr() || !pend.strokes.length) re
 // ---------- notes ----------
 function thumb(strokes) {
   const c = document.createElement('canvas'); c.width = 180; c.height = Math.round(180 * meta.height / meta.width)
-  const g = c.getContext('2d'); try { g.drawImage(v, 0, 0, c.width, c.height) } catch (e) {}
+  const g = c.getContext('2d'); try { g.drawImage(ST() ? $('still') : v, 0, 0, c.width, c.height) } catch (e) {}
   strokes.forEach(s => shapeWith(g, s, c.width, c.height, 3))
   try { return c.toDataURL('image/jpeg', 0.7) } catch (e) { return '' }
 }
@@ -310,6 +351,7 @@ function add() {
   if (!text && !strokes.length && !keep.length && !range) { status('Type a note, draw on the frame, mark a range or attach an image first.'); return }
   commit()
   const n = {id: 'n' + Date.now().toString(36), frame: f, text, strokes, refs: keep, thumb: thumb(strokes)}
+  if (ST()) { n.still = cur().label || ''; if (verdict[f] !== 'ok') verdict[f] = 'fix' }   // a note on a styleframe means it needs fixes
   if (range) {
     n.start = range.a; n.end = range.b
     if (!strokes.length && (f < range.a || f > range.b)) n.frame = range.a   // drawings stay on the frame they were made on
@@ -326,11 +368,12 @@ function ui() {
   rangeUi(); undoUi()
   $('notes').innerHTML = notes.length ? notes.map((n, i) => `<div class="note" data-f="${n.frame}"${n.end != null ? ` data-s="${n.start}" data-e="${n.end}"` : ''} data-id="${esc(n.id)}">
     ${n.thumb ? `<img src="${esc(n.thumb)}" alt="">` : '<span></span>'}
-    <div><b>${i + 1}. ${span(n)}</b>${n.end != null ? `<span class="rtag">range ${((n.end + 1 - n.start) / meta.fps).toFixed(1)} s</span>` : ''}${n.strokes.length ? ` <span class="muted">${n.strokes.length} mark${n.strokes.length > 1 ? 's' : ''}${n.end != null ? ' at f' + n.frame : ''}</span>` : ''}<p>${esc(n.text || (n.strokes.length ? '(see drawing)' : n.end != null ? '(issue in this range)' : '(see reference)'))}</p>${(n.refs || []).length ? `<div class="refs">${n.refs.map(r => `<img src="/_blob/${esc(r.id)}" alt="${esc(r.name)}" title="${esc(r.name)}">`).join('')}</div>` : ''}</div>
+    <div><b>${i + 1}. ${span(n)}</b>${ST() ? '' : ''}${n.end != null ? `<span class="rtag">range ${((n.end + 1 - n.start) / meta.fps).toFixed(1)} s</span>` : ''}${n.strokes.length ? ` <span class="muted">${n.strokes.length} mark${n.strokes.length > 1 ? 's' : ''}${n.end != null ? ' at f' + n.frame : ''}</span>` : ''}<p>${esc(n.text || (n.strokes.length ? '(see drawing)' : n.end != null ? '(issue in this range)' : '(see reference)'))}</p>${(n.refs || []).length ? `<div class="refs">${n.refs.map(r => `<img src="/_blob/${esc(r.id)}" alt="${esc(r.name)}" title="${esc(r.name)}">`).join('')}</div>` : ''}</div>
     <button data-del="${esc(n.id)}" aria-label="Delete note">Delete</button></div>`).join('')
     : '<p class="muted" style="margin:0">No notes yet. Pause on a moment, draw on it, type what should change, then Add note.</p>'
   $('pins').innerHTML = notes.map(n => `<button class="pin" data-f="${n.frame}" style="left:${(n.frame / Math.max(1, meta.frames)) * 100}%" aria-label="Note at frame ${n.frame}"></button>`).join('')
-  $('send').disabled = !notes.length
+  $('send').disabled = !notes.length && !(ST() && Object.keys(verdict).length)
+  if (ST()) stripUi()
   tick()
 }
 $('notes').onclick = e => {
@@ -339,7 +382,7 @@ $('notes').onclick = e => {
   const row = e.target.closest('.note'); if (row) seek(+row.dataset.f)
 }
 $('pins').onclick = e => { if (e.target.dataset.f) seek(+e.target.dataset.f) }
-function save() { try { localStorage.setItem(KEY(), JSON.stringify(notes)) } catch (e) {} }
+function save() { try { localStorage.setItem(KEY(), JSON.stringify(ST() ? {notes, verdict} : notes)) } catch (e) {} }
 function status(s) { $('status').textContent = s }
 
 // ---------- reference images ----------
@@ -382,7 +425,20 @@ function describe(s) {
   if (s.tool === 'arrow') return `${c} arrow pointing at (${pct(b[0])}, ${pct(b[1])}), ${where([b])}`
   return `${c} ${s.tool === 'pen' ? 'pen mark over' : s.tool + ' around'} ${where(s.tool === 'pen' ? s.points : [a, b])}`
 }
+function stillsText(id) {
+  const head = `Styleframe review of ${set.name} (${set.items.length} stills, ${notes.length} note${notes.length === 1 ? '' : 's'})` + (id ? ` · review id ${id}` : '') + '. Positions are % of frame width/height from the top-left.'
+  const ok = set.items.filter(x => verdict[x.frame] === 'ok'), fix = set.items.filter(x => verdict[x.frame] === 'fix'), open = set.items.filter(x => !verdict[x.frame])
+  const list = xs => xs.map(x => stillName(x.frame)).join('; ') || 'none'
+  const lines = [head, `APPROVED: ${list(ok)}`, `NEEDS FIXES: ${list(fix)}`, `NOT REVIEWED: ${list(open)}`]
+  set.items.forEach(x => {
+    const ns = notes.filter(n => n.frame === x.frame); if (!ns.length) return
+    lines.push(`\n${stillName(x.frame)}:`)
+    ns.forEach((n, i) => lines.push(`  ${i + 1}. ${n.text || (n.strokes.length ? '(see drawing)' : '(see reference)')}` + n.strokes.map(s => `\n     - ${describe(s)}`).join('') + (n.refs || []).map(r => `\n     - reference image "${r.name}": asset ${r.id}`).join('')))
+  })
+  return lines.join('\n')
+}
 function asText(id) {
+  if (ST()) return stillsText(id)
   const head = `Video review of ${meta.name} (${notes.length} note${notes.length === 1 ? '' : 's'})` + (id ? ` · review id ${id}` : '') + '. Positions are % of frame width/height from the top-left.'
   return [head, ...notes.map((n, i) => `${i + 1}. ` + (n.end != null ? `RANGE ${ts(n.start)}–${ts(n.end)} · frames ${n.start}–${n.end}` : `${ts(n.frame)} · frame ${n.frame}`) +
     `: ${n.text || (n.strokes.length ? '(see drawing)' : n.end != null ? '(issue in this range)' : '(see reference)')}` + (n.end != null && n.strokes.length ? `\n   - drawn on frame ${n.frame}` : '') + n.strokes.map(s => `\n   - ${describe(s)}`).join('') + (n.refs || []).map(r => `\n   - reference image "${r.name}": asset ${r.id}`).join(''))].join('\n')
@@ -391,11 +447,14 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText(asText()); status('Copied. Paste it into the chat.') } catch (e) { status('Copy was blocked here.') }
 }
 $('send').onclick = async () => {
-  if (!notes.length) return
+  if (!notes.length && !(ST() && Object.keys(verdict).length)) return
   $('send').disabled = true; status('Sending…')
   const id = 'r' + Date.now().toString(36)
   try {
-    if (db) await db.doc('reviews/' + id).set({video: meta.name, fps: meta.fps, frames: meta.frames, width: meta.width, height: meta.height,
+    if (db && ST()) await db.doc('reviews/' + id).set({kind: 'stills', set: set.name, sentAt: Date.now(),
+      stills: set.items.map(x => ({file: x.file, frame: x.frame, label: x.label || '', verdict: verdict[x.frame] || null})),
+      notes: notes.map(({id, frame, still, text, strokes, refs}) => ({id, frame, still: still || '', text, strokes, refs: refs || []}))})
+    else if (db) await db.doc('reviews/' + id).set({video: meta.name, fps: meta.fps, frames: meta.frames, width: meta.width, height: meta.height,
       sentAt: Date.now(), notes: notes.map(({id, frame, start, end, text, strokes, refs}) => ({id, frame, ...(end != null ? {start, end} : {}), text, strokes, refs: refs || []}))})
   } catch (e) { status('Could not save the drawings (' + (e.code || e.message || 'error') + '). Use Copy as text.'); $('send').disabled = false; return }
   let text = asText(db ? id : '')
@@ -404,7 +463,7 @@ $('send').onclick = async () => {
     if (!comments || (await comments.canSendToClaude()) !== 'available') throw {code: 'off'}
     const anchor = await comments.anchorFor($('notes'))
     await comments.sendToClaude({anchor, text})
-    commit(); notes = []; save(); ui(); status('Sent to Claude. Its reply arrives in the chat.')
+    commit(); notes = []; if (ST()) verdict = {}; save(); ui(); status('Sent to Claude. Its reply arrives in the chat.')
   } catch (e) {
     $('send').disabled = false
     status(e.code === 'consent_required' ? 'Allow the page to comment as you, then press Send again.' :
@@ -415,27 +474,81 @@ $('send').onclick = async () => {
 // ---------- boot ----------
 new ResizeObserver(size).observe(stage)
 v.addEventListener('loadedmetadata', () => {
-  meta.width = v.videoWidth; meta.height = v.videoHeight
   if (!meta.frames) meta.frames = Math.round(v.duration * meta.fps)
+  if (ST()) return
+  meta.width = v.videoWidth; meta.height = v.videoHeight
   stage.style.aspectRatio = meta.width + '/' + meta.height
   size(); ui()
 })
 fetch('review.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(m => {
   Object.assign(meta, {name: String(m.name || meta.name), fps: +m.fps || 30, frames: +m.frames || meta.frames})
-  $('vname').textContent = meta.name + ' · ' + meta.fps + ' fps'
-  try { const s = JSON.parse(localStorage.getItem(KEY()) || '[]'); if (Array.isArray(s)) notes = s } catch (e) {}
-  ui()
+  const it = m.stills && Array.isArray(m.stills.items) ? m.stills.items.filter(x => x && typeof x.file === 'string' && Number.isFinite(+x.frame)) : []
+  if (it.length) set = {name: String(m.stills.name || 'styleframes'), items: it.map(x => ({file: x.file, frame: +x.frame, label: String(x.label || '')}))}
+  $('modes').hidden = !set || !m.name
+  if (set) $('mstills').textContent = 'Styleframes (' + set.items.length + ')'
+  setMode(set && (m.mode === 'stills' || !m.name) ? 'stills' : 'video')
 })
+// ---------- styleframes: one still at a time ----------
+const stillName = f => { const i = set.items.findIndex(x => x.frame === f), x = set.items[i]; return x ? `Still ${i + 1}/${set.items.length}${x.label ? ' "' + x.label + '"' : ''} · frame ${f}` : 'frame ' + f }
+function load() {
+  notes = []; verdict = {}; hist = []; fut = []; pend = {frame: -1, strokes: []}; range = null
+  try { const s = JSON.parse(localStorage.getItem(KEY()) || 'null')
+    if (ST() && s && Array.isArray(s.notes)) { notes = s.notes; verdict = s.verdict || {} } else if (!ST() && Array.isArray(s)) notes = s } catch (e) {}
+}
+function setMode(m) {
+  if (m === 'stills' && !set) m = 'video'
+  if (mode !== m || !notes.length) { mode = m; load() }
+  v.pause()
+  $('mvideo').classList.toggle('on', mode === 'video'); $('mstills').classList.toggle('on', mode === 'stills')
+  ;['v'].forEach(i => $(i).hidden = ST()); $('still').hidden = !ST()
+  $('vctl').hidden = ST(); $('sctl').hidden = !ST(); $('skeys').hidden = !ST(); $('vkeys').hidden = ST()
+  $('vname').textContent = ST() ? set.name + ' · ' + set.items.length + ' styleframes' : meta.name + ' · ' + meta.fps + ' fps'
+  $('send').textContent = ST() ? 'Send review to Claude' : 'Send to Claude'
+  if (ST()) { $('strip').innerHTML = set.items.map((x, i) => `<button class="th" data-i="${i}" role="option" aria-label="Still ${i + 1}: ${esc(x.label || 'frame ' + x.frame)}"><img src="${esc(x.file)}" alt="" loading="lazy"><span class="k">f${x.frame}</span></button>`).join(''); showStill(Math.min(si, set.items.length - 1)) }
+  else { stage.style.aspectRatio = meta.width + '/' + meta.height; size() }
+  ui()
+}
+$('mvideo').onclick = () => setMode('video'); $('mstills').onclick = () => setMode('stills')
+function showStill(i) {
+  if (!set) return
+  si = Math.max(0, Math.min(set.items.length - 1, i))
+  const im = $('still'), x = cur()
+  if (im.getAttribute('src') !== x.file) { im.src = x.file }
+  ui(); const th = $('strip').querySelector(`[data-i="${si}"]`); if (th) th.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'})
+}
+$('still').addEventListener('load', () => { const im = $('still'); meta.width = im.naturalWidth; meta.height = im.naturalHeight; stage.style.aspectRatio = meta.width + '/' + meta.height; size() })
+$('strip').onclick = e => { const b = e.target.closest('.th'); if (b) showStill(+b.dataset.i) }
+$('sprev').onclick = () => showStill(si - 1); $('snext').onclick = () => showStill(si + 1)
+function setVerdict(k) { commit(); const f = fr(); verdict[f] = verdict[f] === k ? undefined : k; if (!verdict[f]) delete verdict[f]; save(); ui()
+  if (verdict[f] === 'ok' && si < set.items.length - 1) showStill(si + 1) }   // approve and move on
+$('vok').onclick = () => setVerdict('ok'); $('vfix').onclick = () => setVerdict('fix')
+function stripUi() {
+  $('strip').querySelectorAll('.th').forEach(b => { const x = set.items[+b.dataset.i], n = notes.filter(q => q.frame === x.frame).length
+    b.classList.toggle('cur', +b.dataset.i === si); b.classList.toggle('ok', verdict[x.frame] === 'ok'); b.classList.toggle('fix', verdict[x.frame] === 'fix')
+    b.setAttribute('aria-selected', +b.dataset.i === si)
+    let c = b.querySelector('.n'); if (n) { if (!c) { c = document.createElement('span'); c.className = 'n'; b.append(c) } c.textContent = n } else if (c) c.remove() })
+}
+function stillUi() {
+  const x = cur(), f = x.frame, ok = set.items.filter(y => verdict[y.frame] === 'ok').length
+  $('slab').textContent = `${si + 1} / ${set.items.length}${x.label ? ' · ' + x.label : ''} · f${f}`
+  $('sprev').disabled = si === 0; $('snext').disabled = si === set.items.length - 1
+  $('vok').classList.toggle('on', verdict[f] === 'ok'); $('vfix').classList.toggle('on', verdict[f] === 'fix')
+  $('nh').textContent = 'Note on still ' + (si + 1) + (x.label ? ' · ' + x.label : '')
+  $('hint').textContent = 'Draw on the styleframe'; $('hint').style.display = shown().length ? 'none' : ''
+  $('count').textContent = (notes.length ? '(' + notes.length + ') ' : '') + `· ${ok}/${set.items.length} approved`
+  document.querySelectorAll('.note').forEach(el => el.classList.toggle('cur', +el.dataset.f === f))
+}
 // Load the whole video into memory first, so every frame can be reached instantly.
 ;(async () => {
   try {
     const r = await fetch('video.mp4'); if (!r.ok) throw new Error(r.status)
+    if (!(r.headers.get('content-type') || 'video').startsWith('video') && !(r.headers.get('content-type') || '').includes('octet')) throw new Error('no video')
     const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0
     for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length
-      $('hint').textContent = 'Loading video ' + (total ? Math.round(got / total * 100) + '%' : (got / 1e6).toFixed(1) + ' MB') }
+      if (!ST()) $('hint').textContent = 'Loading video ' + (total ? Math.round(got / total * 100) + '%' : (got / 1e6).toFixed(1) + ' MB') }
     v.src = URL.createObjectURL(new Blob(parts, {type: 'video/mp4'}))
-    $('hint').textContent = 'Pause, then draw on the frame'
-  } catch (e) { v.src = 'video.mp4'; $('hint').textContent = 'Pause, then draw on the frame' }
+    if (!ST()) $('hint').textContent = 'Pause, then draw on the frame'
+  } catch (e) { v.src = 'video.mp4'; if (!ST()) $('hint').textContent = 'Pause, then draw on the frame' }
 })()
 if (window.claude) {
   claude.use('db').then(x => db = x).catch(() => {})

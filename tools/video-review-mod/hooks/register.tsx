@@ -24,12 +24,19 @@ async function newestVideo($: Surface): Promise<string | undefined> {
   return r.stdout.trim() || undefined
 }
 
+async function newestStills($: Surface): Promise<string | undefined> {
+  const r = await $.process.run(['bash', '-lc', 'ls -td out/*/styleframes* 2>/dev/null | head -1'], { cwd })
+  return r.stdout.trim() || undefined
+}
+
+const isStills = (path: string) => !/\.(mp4|mov|webm|mkv)$/i.test(path)
+
 async function askLoad($: Surface, video: string) {
   await update($, loaded, () => ({ video, at: Date.now() }))
-  await $.prompt.submit({
-    text: `Load \`${video}\` into the Video review page (publish it as the page's video.mp4 with its review.json) so I can review it.`,
-    asUser: true,
-  })
+  const text = isStills(video)
+    ? `Load the styleframes in \`${video}\` into the Video review page as a stills set (one still at a time, each approved or marked for fixes) so I can review them.`
+    : `Load \`${video}\` into the Video review page (publish it as the page's video.mp4 with its review.json) so I can review it.`
+  await $.prompt.submit({ text, asUser: true })
 }
 
 export const register: Register = on => {
@@ -37,8 +44,8 @@ export const register: Register = on => {
     cwd = e.cwd
     await $.command.register({
       name: 'video-review',
-      description: 'Open the video review page; with a path, load that video into it first',
-      argumentHint: '[video.mp4]',
+      description: 'Open the video review page; with a path, load that video (or a folder of styleframes) into it first',
+      argumentHint: '[video.mp4 | styleframes folder]',
     })
     return next(e)
   })
@@ -65,8 +72,8 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" gap={1}>
         <Text>
-          Review videos in the <Text bold>Video review</Text> page: real playback, frame stepping, drawing on the frame,
-          notes on the timeline, and a Send to Claude button.
+          Review videos and styleframes in the <Text bold>Video review</Text> page: real playback, frame stepping, drawing
+          on the frame, notes on the timeline; styleframes one by one with Approve / Needs fixes; and a Send to Claude button.
         </Text>
         {url ? <Link href={url}>Open the Video review page</Link> : <Text dimColor>No review page yet.</Text>}
         <Box flexDirection="row" gap={1}>
@@ -76,9 +83,15 @@ export const register: Register = on => {
               if (v) await askLoad($, v)
               else $.ui.toast('No video found under out/.')
             }} />
+          <Button key="stills" label="Review newest styleframes"
+            onPress={async () => {
+              const d = await newestStills($)
+              if (d) await askLoad($, d)
+              else $.ui.toast('No styleframes folder found under out/.')
+            }} />
         </Box>
         {last && <Text dimColor>Last asked to load: {last.video}</Text>}
-        <Text dimColor>Or type /video-review out/&lt;project&gt;/&lt;file&gt;.mp4</Text>
+        <Text dimColor>Or type /video-review out/&lt;project&gt;/&lt;file&gt;.mp4 (a video) or out/&lt;project&gt;/styleframes (stills)</Text>
       </Box>
     )
   })

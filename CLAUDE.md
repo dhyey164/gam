@@ -95,6 +95,12 @@ in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) li
 
 - **Load a video:** copy it to `tools/video-review/video.mp4`, write `review.json` (`name`, `fps`, `frames`), then
   `publish_files` index.html + video.mp4 + review.json to that slug. Send the owner the page link.
+- **Load styleframes** (stage 3): copy the composed stills to `tools/video-review/stills/NNNN.jpg` and list them in
+  `review.json` as `"mode": "stills", "stills": {"name", "items": [{"file", "frame", "label"}]}` (keep `name`/`fps`/`frames`
+  so the Video tab still works), then publish index.html + review.json + stills/. The owner reviews one still at a time,
+  marks each **Approve** or **Needs fixes** and pins notes to it. A stills review in the db has `kind: "stills"`,
+  `stills[]` (with `verdict`) and `notes[]` keyed by `frame`; annotate the full-res source still
+  (`out/<proj>/styleframes/ov_NNNN.png`), fix only the stills marked for fixes, re-render those and reload the set.
 - **When feedback arrives** (a "Send to Claude" comment naming a review id): `db_get` `reviews/<id>` for the notes
   (frame, text, strokes with 0..1 points), render annotated full-res frames with
   `tools/video-review-mod/scripts/annotate.py` from the source video, and look at each. Notes may carry `refs`
