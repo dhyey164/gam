@@ -51,11 +51,12 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 | C8 | **Grain stays subtle** (≤ 0.015). Rocks, stones and props vary in size, rotation and shape. No obvious clones. | `export_meta` grade; *manual* |
 | C9 | **Fish swim like fish:** a body wave from head to tail, banking into curved turns, speed bursts. No rigid sliding. | `toonreel/swim.py` |
 | C10 | **Seasons and state changes ramp** over ≥ 6 frames, or are hidden by motion. Never a hard single-frame cut unless it is a deliberate story beat. | `check_snaps` (scale) + *manual* |
-| C11 | **People are real figures, never squashed shapes.** Articulated limbs (2-bone arms and legs), real poses for walk, crawl, sit and cheer. Never fake a pose by scaling (sitting = bent hips and knees). Heads must clear the ceiling. | *Manual: still of every pose* |
+| C11 | **People are real figures, never squashed shapes.** Articulated limbs (2-bone arms and legs), real poses for walk, crawl, sit and cheer. Never fake a pose by scaling (sitting = bent hips and knees). Heads must clear the ceiling, walls and tunnel arches at every moment, including while walking in and sitting down (review rmxlezc2u: a head inside the igloo wall); keep seats well in from curved walls, and get down to crawl before a low arch. | *Manual: still of every pose*; `check_collide` with the scene's `QA_MOVERS` (heads) / `QA_SOLIDS` |
 | C12 | **Flows come from their physical source.** Cold air only ever comes from outside; it never flows backwards out of a room to make a point. Show flows as curves that draw on and trim off (trim path), plus particles riding them. | *Manual* |
 | C13 | **Domes close cleanly.** Spiral rows tile the shell with no skipped slivers or gaps, and the key block fills the crown (no stepped notch where a row meets the cut). | *Manual: section still at the key block* |
 | C14 | **Never a dead moment.** While something slow happens (digging, walking), keep the explained flow moving on screen: dashes running along the flow curves, puffs cycling from the source. Something new must start on screen at least every 2 s (looping ambience such as snowfall is listed in the scene's `QA_AMBIENT` and doesn't count). | `check_dead` |
 | C15 | **No camera wiggle, no snap zooms.** No handheld float or shake (small back-and-forth drift in position or aim), and no lens change that a camera move doesn't compensate. Dolly-zooms and push-ins are fine. | `check_camfeel` |
+| C16 | **Big camera moves are one smooth curve.** A dive, pull-out or reveal is a single eased spiral (target, angle, log-distance and log-lens on one smootherstep), not a chain of waypoints, which pulses speed and reads as bumpy. No auto-roll inside these moves (review rmxlezc2u). The rest of the path gets a light Gaussian pass so waypoints don't start or stop hard; a beat the camera should rest on is a `"stop"` waypoint. | `check_camfeel` (bumps: a slow-down between two surges; turn-rate jerks) |
 
 ## Art direction (taste: the defaults for every new video)
 
@@ -116,7 +117,8 @@ in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) li
 - The owner has **Blender 5.2** installed locally (Windows, DESKTOP-NHT2I6N). Keep scene scripts 5.2-compatible and
   runnable as `blender -b -P scenes/<scene>.py -- <args>` (parse args after `--`). Keep inputs a scene needs
   (voice words, approved takes) in tracked `assets/<proj>/`, since `out/` is not in git.
-- Camera splines use monotone tangents (no overshoot past a waypoint). Steep top-downs must look toward +y,
+- Camera splines use monotone tangents (no overshoot past a waypoint), then a Gaussian smoothing pass; dives and
+  pull-outs are `spiral()` segments (C16). Steep top-downs must look toward +y,
   or the bottom rays see the void in front of the cut.
 - bpy 5.x lives in `.venv`. EEVEE at 4 samples is about 10 s per frame at 50%.
 - Visibility uses the scale `HIDE = (1e-4,)*3`. `pop()` reads the current scale, so restore it before you re-pop.

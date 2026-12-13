@@ -9,8 +9,10 @@ Checks (each one exists because a viewer caught it in an earlier cut, see CLAUDE
   zfight     no two same-facing faces of different objects may be coplanar and overlapping
   camera     the camera never goes inside the ground / slab or too close to geometry
   void       no downward frame ray may miss all geometry (seeing past the edge of the diorama)
-  collide    fish (and other movers) never intersect rocks, cave, liner, lilies or each other
-  camfeel    (C15) no camera wiggle (small back-and-forth drift) and no snap zooms (lens changes that a camera
+  collide    fish (and other movers) never intersect rocks, cave, liner, lilies or each other; a scene can
+             name its own with QA_MOVERS / QA_SOLIDS (igloo: heads vs dome blocks, C11)
+  camfeel    (C15, C16) no camera wiggle, no bumpy moves (a slow-down between two surges, turn-rate jerks)
+             and no camera wiggle (small back-and-forth drift) and no snap zooms (lens changes that a camera
              move doesn't compensate): owner review rmxjbwqhk, CLAUDE.md art direction
   dead       never a dead moment (C14): something new must start on screen at least every ~2 s
   audio      no clipping, peaks <= -1 dBFS, no clicks, no harsh high end, music well under the voice
@@ -315,7 +317,10 @@ def _who(name):
     """PondKoi3Tail -> PondKoi3"""
     import re
     m = re.match(r"([A-Za-z]+Koi\d*)", name)
-    return m.group(1) if m else name
+    if m:
+        return m.group(1)
+    m = re.match(r"([A-Z][a-z]+)(?=[A-Z])", name)         # BuilderHood -> Builder (parts of one character)
+    return m.group(1) if m and not name.startswith("Block") else name
 
 
 # ------------------------------------------------------------------ audio
@@ -347,7 +352,8 @@ def check_audio(path):
 
 
 # ------------------------------------------------------------------ camera feel (review rmxjbwqhk)
-def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.025, zoom_win=6):
+def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.025, zoom_win=6,
+                  bump_floor=0.02, bump_dip=0.8, bump_win=24, turn_jerk=0.6):
     """wiggle: the camera (position, or where it looks) reverses direction twice or more in a row with small
     excursions = a handheld float / shake, not a designed move (designed moves are monotone between waypoints).
     snap zoom: the lens changes faster than the camera-to-target distance compensates (|dlog lens| - |dlog dist|);
@@ -415,8 +421,31 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
             i = j + zoom_win
         else:
             i += 1
-    for _, m in sorted(probs):
-        fail("camfeel", m)
+    # bumps (C16): inside one move the motion should swell and settle once. A dip between two surges (each
+    # surge clearly faster than the dip), or a sudden change in turn rate, reads as a bumpy, shaky camera.
+    m = [0.0]
+    for i in range(1, len(P)):
+        rel = (P[i] - P[i - 1]).length / (R[i] or 10.0)
+        turn = math.radians(abs(D[i][0] - D[i - 1][0]) * math.cos(math.radians(D[i][1])) + abs(D[i][1] - D[i - 1][1]))
+        m.append(rel + turn + abs(math.log(L[i] / L[i - 1])))
+    sm = [sum(m[max(0, i - 2):i + 3]) / len(m[max(0, i - 2):i + 3]) for i in range(len(m))]   # 5-frame smoothing
+    i = 1
+    while i < len(sm) - 1:
+        if sm[i] <= sm[i - 1] and sm[i] < sm[i + 1] and sm[i] > bump_floor:
+            left = max(sm[max(0, i - bump_win):i])
+            right = max(sm[i + 1:i + 1 + bump_win])
+            if min(left, right) > sm[i] / bump_dip:
+                probs.append((i + 1, f"bumpy move around f{i + 1}: the camera slows to {sm[i] / min(left, right):.0%} "
+                                     f"between two surges (make it one smooth curve, C16)"))
+                i += bump_win
+                continue
+        i += 1
+    for i in range(2, len(m)):
+        tr = [abs(D[k][0] - D[k - 1][0]) * math.cos(math.radians(D[k][1])) + abs(D[k][1] - D[k - 1][1]) for k in (i - 1, i)]
+        if abs(tr[1] - tr[0]) > turn_jerk:
+            probs.append((i + 1, f"jerky turn at f{i + 1}: turn rate jumps {tr[0]:.2f} -> {tr[1]:.2f} deg/frame"))
+    for _, msg in sorted(probs):
+        fail("camfeel", msg)
     print(f"camfeel: {len(probs)} problems (wiggle: >= {wiggle_n} small reversals; zoom: > {zoom_rate}/frame)")
 
 
@@ -523,7 +552,8 @@ def main():
         if "void" not in skip:
             check_void(mod)
         if "collide" not in skip:
-            check_collide(mod)
+            kw = {k: getattr(mod, "QA_" + k.upper()) for k in ("movers", "solids") if hasattr(mod, "QA_" + k.upper())}
+            check_collide(mod, **kw)
         if "camfeel" not in skip:
             check_camfeel(mod)
         if "dead" not in skip:

@@ -72,6 +72,8 @@ HIDE = (1e-4, 1e-4, 1e-4)
 EVENTS = []                                     # (frame, sfx kind) for sunny_audio
 LABELS = []                                     # (text, world pos, f0, f1) for the compositor
 QA_ZFRAMES = [30, 140, 230, 330, 440, 560, 680, 780, 860]
+QA_MOVERS = tuple(f"{n}{p}" for n in ("Builder", "Partner", "Child") for p in ("Hood", "Face"))   # heads (C11)
+QA_SOLIDS = ("Block",)                          # ...never inside the dome blocks (review rmxlezc2u)
 QA_AMBIENT = ("Flake",)                         # looping blizzard: not "something new" for the dead-moment check
 rnd = random.Random(16)
 
@@ -82,7 +84,7 @@ PLAT_X = 1.1                                    # sleeping platform (uncut snow)
 FLOOR, TUN_FLOOR = -0.4, -0.65                  # dug living floor, dug-down tunnel floor (cold trap; v3: shallower)
 TUN_X0, TUN_X1, TUN_W = -3.4, -0.4, 0.5         # trench x range and half-width (y 0..0.5)
 RAMP_X = -4.4                                   # entrance ramp from the surface down to the trench
-LAMP = Vector((2.45, 0.5, 0.0))
+LAMP = Vector((2.35, 0.35, 0.0))
 # v3 diorama: the camp sits on a snow plateau with ice cliffs above a frozen sea (isometric opening/ending)
 GX0, GX1, GY0, GY1, GZ, SEA_Z = -7.5, 7.0, -5.0, 8.0, -3.2, -3.0
 
@@ -364,7 +366,7 @@ class Scene:
             for a0, a1 in ((0.0, math.pi / 4 - 0.006), (math.pi / 4 + 0.006, math.pi / 2)):
                 def P(u, v, w, x0=x0, x1=x1, a0=a0, a1=a1):
                     a = a0 + v * (a1 - a0)
-                    r = 0.58 + w * 0.24
+                    r = 0.66 + w * 0.24
                     return Vector((x0 + u * (x1 - x0), r * math.cos(a), 0.006 + r * math.sin(a)))
                 arch.append(("arch", P))
         specs += arch
@@ -545,7 +547,8 @@ class Scene:
 
     def cast(self):
         stand = (1.3, 0.45, 0.0)                       # builder works from the platform, under the crown (head clears)
-        seats = {"Builder": ((1.55, 1.2, 0.0), -80), "Partner": ((2.3, 1.05, 0.0), -115), "Child": ((1.75, 0.5, 0.0), -60)}
+        # review rmxlezc2u: seats pulled in from the wall so every head clears the dome (C11, checked by QA collide)
+        seats = {"Builder": ((1.35, 0.55, 0.0), -11), "Partner": ((1.85, 0.85, 0.0), -45), "Child": ((1.8, 0.25, 0.0), 10)}
         b = self.person("Builder")
         knife = box("Knife", -0.015, 0.015, -0.02, 0.02, -0.5, -0.2, "knife", b["elR"])
         _ = knife
@@ -558,6 +561,10 @@ class Scene:
             key(rig["root"], "location", 1, pos, "BEZIER")
             key(rig["root"], "rotation_euler", 1, (0, 0, math.radians(yaw)), "BEZIER")
             self.pose(rig, 1, "sit")
+            for f in (REW0 + 5, REW0 + 11):                  # hold still until they vanish (no drift toward later keys)
+                key(rig["root"], "location", f, pos, "BEZIER")
+                key(rig["root"], "rotation_euler", f, (0, 0, math.radians(yaw)), "BEZIER")
+                self.pose(rig, f, "sit")
             kscale(rig["root"], 1, 1.0)
             shrink(rig["root"], REW0 + 5, 6)                # rewind: they're not there yet
         # builder walks in over the empty snowfield, cuts, stacks, cheers the key block
@@ -589,17 +596,18 @@ class Scene:
             key(rig["root"], "location", B_AIR + 26, (-7.2, 0.28, 0.0), "BEZIER")
             kscale(rig["root"], B_AIR + 27, HIDE)
             kscale(rig["root"], B_AIR + 34, 1.0)
-            self.travel(rig, [(t, (-7.2, 0.28, 0.0), 0), (t + 32, (RAMP_X - 0.2, 0.28, 0.0), 0),
-                              (t + 40, (TUN_X0 - 0.15, 0.28, FLOOR + 0.06), 0)])
-            self.travel(rig, [(t + 52, (TUN_X0 + 0.15, 0.28, FLOOR), 0), (t + 66, (TUN_X1 - 0.3, 0.28, FLOOR), 0)],
+            self.travel(rig, [(t, (-7.2, 0.28, 0.0), 0), (t + 32, (RAMP_X - 0.35, 0.28, 0.0), 0)])
+            # down on all fours at the top of the ramp, so the head is low before it reaches the arch (C11)
+            self.travel(rig, [(t + 40, (RAMP_X - 0.25, 0.28, 0.0), 0), (t + 54, (TUN_X0 - 0.1, 0.28, FLOOR), 0),
+                              (t + 66, (TUN_X1 - 0.3, 0.28, FLOOR), 0)],
                         gait="crawl", step=6)                 # 12 frames to get down, 12 to get up again
             self.travel(rig, [(t + 78, (TUN_X1 + 0.1, 0.3, FLOOR), 0), (t + 90, (0.85, 0.55, FLOOR), 15)])
             pos, yaw = seats[nm]
-            self.travel(rig, [(t + 90, (0.85, 0.55, FLOOR), 15), (t + 98, (1.25, 0.62, 0.0), 20)])   # step up
+            self.travel(rig, [(t + 90, (0.85, 0.55, FLOOR), 15), (t + 98, (1.15, 0.62 + 0.3 * (nm == 'Partner'), 0.0), 20)])   # step up
             key(rig["root"], "location", t + 106, pos)
             key(rig["root"], "rotation_euler", t + 106, (0, 0, math.radians(yaw)))
-            self.pose(rig, t + 106, "stand")
-            self.pose(rig, t + 114, "sit")
+            self.pose(rig, t + 97, "stand")
+            self.pose(rig, t + 108, "sit")                   # sits as it arrives: the head stays clear of the wall
         self.lamp_arrive = a0 + 106
         # the builder joins them
         pos, yaw = seats["Builder"]
@@ -702,7 +710,7 @@ class Scene:
             kscale(o, t_set + 6 * j - 1, (1e-4, 1.0, 1.0))
             kscale(o, t_set + 6 * j + 9, 1.0)          # unrolled across the floor
             EVENTS.append((t_set + 6 * j + 2, "thud"))
-        for j, (x, y) in enumerate(((1.3, 1.62), (1.95, 1.42))):
+        for j, (x, y) in enumerate(((1.25, 1.3), (1.95, 1.3))):
             c = uv_sphere(f"Cushion{j}", 0.17, "cushion", seg=12, ring=6, sz=0.5)
             c.location = (x, y, 0.016 + 0.17 * 0.5 + 0.012)
             key(c, "location", 1, tuple(c.location))
@@ -832,7 +840,7 @@ class Scene:
 
         def Pa(u, v, w):
             a = math.pi / 2 + v * math.pi / 2
-            r = 0.58 + w * 0.24
+            r = 0.66 + w * 0.24
             return Vector((-3.35 + u * 2.2, r * math.cos(a) - G, 0.006 + r * math.sin(a)))
         arch, _ = self.block_mesh("FrontArch", Pa, Pa, nu=4, nv=3)
         pieces.append((arch, -2.25))
@@ -1139,30 +1147,55 @@ class Scene:
         return [
             (1, p0, t0, l0, 0),                                                         # iso diorama
             (46, *iso(38), 0),                                                          # mild orbit
-            (W(3) - 2, *iso(30, 140, 190), 0),
-            (W(3) + 14, *iso(24, 34, 62, 30), -2),                                      # dolly-zoom dive
-            (W(7) - 4, (0.5, -3.2, 3.6), (1.0, 0.8, 0.4), 26, -4),                      # into the X-ray
-            (B_MADE - 4, (0.9, -2.9, 0.5), (1.5, 0.8, 0.4), 28, 0),                     # inside: +16
+            (W(3) - 2, *iso(30, 140, 190), 0, "stop"),                                  # then one smooth spiral dive
+            (B_MADE - 4, (0.9, -2.9, 0.5), (1.5, 0.8, 0.4), 28, 0, "stop"),             # ... into the X-ray: +16
             (REW1, (-0.6, -9.0, 5.2), (0.4, 1.8, -0.2), 26, -4),                        # rewind: fast pull back + up
             (B_CUT + 20, (0.6, -4.8, 1.5), (0.3, 0.8, -0.3), 26, -2),                   # swing down to the section
             (B_STACK - 4, (-0.3, -4.0, 1.1), (0.4, 0.8, 0.0), 28, 0),
             (B_SPIRAL, (-2.8, -3.6, 2.2), (0.6, 0.9, 0.6), 28, -4),                     # rise with the spiral
             (B_KEY - 2, (-0.7, -2.6, 4.3), (0.8, 1.2, 1.5), 28, -2),
-            (B_AIR + 2, (0.6, -2.0, 5.3), (0.8, 1.0, 1.8), 30, 0),                      # down on the key block
+            (B_AIR + 2, (0.6, -2.0, 5.3), (0.8, 1.0, 1.8), 30, 0, "stop"),                      # down on the key block
             (B_POCKET - 6, (2.3, -1.5, 1.1), (2.9, 0.2, 0.95), 30, 2),                  # close on the wall
             (B_COLD - 6, (2.3, -6.6, 1.3), (2.2, 0.3, 0.95), 26, 0),                     # whole section: warm loops
             (B_COLD + 26, (-3.2, -6.4, 4.4), (-0.6, 1.0, 0.0), 26, -5),                 # night: wide + high
             (B_DOOR + 6, (-3.4, -2.8, 0.7), (-1.6, 0.6, -0.3), 26, -2),                 # follow the cold to the door
             (B_LOW + 22, (-2.9, -2.5, 0.1), (-1.8, 0.6, -0.4), 26, 0),                  # low along the tunnel
-            (B_SINK + 30, (-1.4, -2.1, -0.05), (-2.4, 0.6, -0.5), 26, 3),
+            (B_SINK + 30, (-1.4, -2.1, -0.05), (-2.4, 0.6, -0.5), 26, 3, "stop"),
             (B_BODY - 2, (0.3, -3.3, 0.75), (1.5, 0.7, 0.6), 28, 0),                    # rise through the interior
             (B_LAMP + 4, (1.6, -1.6, 0.45), (2.15, 0.6, 0.3), 40, 2),                   # punch in on the lamp
             (B_END - 4, (1.0, -2.7, 1.45), (1.6, 0.8, 0.6), 28, 2),                      # warm platform
-            (W(76), (CX, -6.5, 2.6), (CX, 0.6, 0.6), 26, 0),                            # back out: the igloo closes
-            (W(79) + 4, *iso(62, 34, 62, 30), 2),                                       # pull out to the diorama
-            (FRAMES - 12, *iso(50, 140, 190), 0),
+            (W(76), (CX, -6.5, 2.6), (CX, 0.6, 0.6), 26, 0, "stop"),                    # back out: the igloo closes
             (FRAMES, p0, t0, l0, 0),                                                    # = frame 1 (loop)
         ]
+
+    def spirals(self):
+        """review rmxlezc2u: the dive and the pull-out are each ONE smooth spiral (no waypoint bumps): target,
+        azimuth, elevation, log-distance and log-lens all follow a single eased parameter"""
+        wp = {w[0]: w for w in self.WAYPOINTS}
+        a0, a1 = W(3) - 2, B_MADE - 4
+        e0 = W(76)
+        return [(a0, a1, wp[a0], wp[a1]), (e0, FRAMES, wp[e0], wp[FRAMES])]
+
+    @staticmethod
+    def spiral(A, B, u):
+        """A, B: waypoints (f, pos, tgt, lens, roll). Smootherstep in u: zero velocity and acceleration at both ends"""
+        s = u * u * u * (u * (6 * u - 15) + 10)
+        ta, tb = Vector(A[2]), Vector(B[2])
+
+        def polar(w):
+            o = Vector(w[1]) - Vector(w[2])
+            return math.atan2(o.x, -o.y), math.asin(o.z / o.length), o.length
+        (aa, ea, da), (ab, eb, db) = polar(A), polar(B)
+        if ab - aa > math.pi:
+            ab -= 2 * math.pi
+        elif aa - ab > math.pi:
+            ab += 2 * math.pi
+        az, el = aa + (ab - aa) * s, ea + (eb - ea) * s
+        d = math.exp(math.log(da) + (math.log(db) - math.log(da)) * s)
+        tgt = ta.lerp(tb, s)
+        pos = tgt + d * Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+        lens = math.exp(math.log(A[3]) + (math.log(B[3]) - math.log(A[3])) * s)
+        return pos, tgt, lens, A[4] + (B[4] - A[4]) * s
 
     @staticmethod
     def spline(wp, f, idx):
@@ -1174,8 +1207,8 @@ class Scene:
 
         def tan(j):
             """monotone (Fritsch-Carlson style) tangents: eased, never overshoots a waypoint"""
-            if j == 0 or j == len(ts) - 1:
-                return Vector((0, 0, 0))
+            if j == 0 or j == len(ts) - 1 or (len(wp[j]) > 5 and wp[j][5] == "stop"):
+                return Vector((0, 0, 0))                    # a "stop" waypoint: arrive at rest (a spiral starts there)
             out = Vector((0, 0, 0))
             for c in range(3):
                 d0 = (vs[j][c] - vs[j - 1][c]) / (ts[j] - ts[j - 1])
@@ -1197,21 +1230,44 @@ class Scene:
         scene.camera = cam
         self.cam = cam
         wp = self.WAYPOINTS = self.waypoints()
-        pos = {f: self.spline(wp, f, 1) for f in range(-2, FRAMES + 4)}
+        spirals = self.spirals()
+
+        def state(f):
+            for f0, f1, A, B in spirals:
+                if f0 <= f <= f1:
+                    return self.spiral(A, B, (f - f0) / (f1 - f0)) + (True,)
+            return (self.spline(wp, f, 1), self.spline(wp, f, 2), self.spline(wp, f, 3).x, self.spline(wp, f, 4).x, False)
+        raw = {f: state(f) for f in range(-2, FRAMES + 4)}
+        # C16: a light Gaussian pass over the waypoint spline (sigma 4 frames) rounds off the hard starts and
+        # stops at waypoints; the spirals stay exact, and frame 1 / FRAMES keep their exact pose (loop)
+        st = {}
+        for f, r in raw.items():
+            n = min(10, max(0, f - 1), max(0, FRAMES - f), *[max(0, abs(f - b) - 1) for a0, a1, _, _ in spirals for b in (a0, a1)])
+            if r[4] or n == 0:
+                st[f] = r
+                continue
+            ws = [(math.exp(-0.5 * (k / 4.0) ** 2), raw[f + k]) for k in range(-n, n + 1)]
+            tw = sum(w for w, _ in ws)
+            p_ = sum((w * x[0] for w, x in ws), Vector()) / tw
+            t_ = sum((w * x[1] for w, x in ws), Vector()) / tw
+            l_ = math.exp(sum(w * math.log(x[2]) for w, x in ws) / tw)
+            st[f] = (p_, t_, l_, sum(w * x[3] for w, x in ws) / tw, False)
+        pos = {f: st[f][0] for f in st}
         bank = {}
         for f in range(0, FRAMES + 2):
             acc = pos[f + 1] - 2 * pos[f] + pos[f - 1]
-            fwd = (self.spline(wp, f, 2) - pos[f]).normalized()
+            fwd = (st[f][1] - pos[f]).normalized()
             right = fwd.cross(Vector((0, 0, 1))).normalized()
-            near = max(0.0, min(1.0, (25.0 - (self.spline(wp, f, 2) - pos[f]).length) / 10.0))
-            bank[f] = near * max(-0.1, min(0.1, -acc.dot(right) * 28))       # no banking on the far iso poses
+            near = max(0.0, min(1.0, (25.0 - (st[f][1] - pos[f]).length) / 10.0))
+            # no banking on the far iso poses or inside the spirals (it read as a shake there)
+            bank[f] = 0.0 if st[f][4] else near * max(-0.1, min(0.1, -acc.dot(right) * 28))
         prev = None
         for f in range(1, FRAMES + 1):
             loc = pos[f].copy()
-            tgt = self.spline(wp, f, 2)
-            lens = self.spline(wp, f, 3).x
+            tgt = st[f][1]
+            lens = st[f][2]
             win = [bank[g] for g in range(max(0, f - 8), min(FRAMES + 1, f + 9))]
-            roll = math.radians(self.spline(wp, f, 4).x) + sum(win) / len(win)
+            roll = math.radians(st[f][3]) + sum(win) / len(win)
             q = (tgt - loc).to_track_quat("-Z", "Y") @ Quaternion((0, 0, 1), roll)
             rot = q.to_euler("XYZ", prev) if prev is not None else q.to_euler("XYZ")
             prev = rot
