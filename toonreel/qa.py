@@ -702,13 +702,45 @@ def check_twins(mod, twins, tol=0.15):
             print(f"twins: {stand} {n} pieces vs {m}")
 
 
+# ------------------------------------------------------------------ fast zoom-in hook (C24)
+def check_hook(mod, win=45, ratio=2.5, start=6):
+    """every video opens on a fast zoom-in: the framed width at the subject (distance to what the camera looks at
+    x 36 / lens) shrinks by >= ratio within the first win frames (1.5 s), and the move is under way by frame start.
+    A scene may set QA_HOOK = (win, ratio) only if the owner art-directed a different opening."""
+    import bpy
+    from mathutils import Vector
+    win, ratio = getattr(mod, "QA_HOOK", (win, ratio))
+    scene = bpy.context.scene
+    cam = scene.camera
+    W = []
+    for f in range(1, min(mod.FRAMES, win + 1) + 1):
+        scene.frame_set(f)
+        M = cam.matrix_world
+        fwd = (M.to_quaternion() @ Vector((0, 0, -1))).normalized()
+        dg = bpy.context.evaluated_depsgraph_get()
+        hit, loc, _n, _i, hob = scene.ray_cast(dg, M.translation, fwd, distance=2000)[:5]
+        while hit and hob.get("qa_ghost"):
+            hit, loc, _n, _i, hob = scene.ray_cast(dg, loc + fwd * 1e-3, fwd, distance=2000)[:5]
+        d = (loc - M.translation).length if hit else 2000.0
+        W.append(d * 36.0 / cam.data.lens)
+    best = min(range(len(W)), key=lambda i: W[i])
+    got = W[0] / W[best]
+    moving = next((i + 1 for i in range(1, len(W)) if W[i] < W[0] * 0.98), None)
+    if got < ratio:
+        fail("hook", f"no fast zoom-in hook: framed width only shrinks {got:.2f}x in the first {win} frames "
+                     f"(need >= {ratio}x, C24)")
+    elif moving is None or moving > start:
+        fail("hook", f"the zoom-in hook starts late (f{moving}); it must be under way by f{start} (C24)")
+    print(f"hook: framed width {W[0]:.1f} -> {W[best]:.1f} m by f{best + 1} ({got:.2f}x; need >= {ratio}x in {win} frames)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene")
     ap.add_argument("--audio")
     ap.add_argument("--frames")
     ap.add_argument("--zframes", default="")
-    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins")
+    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins,hook")
     a = ap.parse_args()
     skip = set(a.skip.split(","))
     if a.scene:
@@ -738,6 +770,8 @@ def main():
             check_flat(mod)
         if "particles" not in skip and hasattr(mod, "QA_PARTICLES"):
             check_particles(mod, mod.QA_PARTICLES)
+        if "hook" not in skip:
+            check_hook(mod)
         if "twins" not in skip and hasattr(mod, "QA_TWINS"):
             check_twins(mod, mod.QA_TWINS)
     if a.audio:

@@ -72,6 +72,7 @@ QA_ZFRAMES = [30, 150, 300, 420, 520, 640, 740, 860]
 QA_MOVERS = ("PondKoi", "HeroKoi", "Nerpa", "Golo", "Sculpin", "Balloon")
 QA_SOLIDS = ("Shaft", "Plateau", "Floor", "Rock")
 QA_AMBIENT = ("Rise",)                          # looping bubbles up the shaft
+HOOK1 = 28                                      # C24: the fast zoom-in hook lands at 0.9 s
 rnd = random.Random(27)
 
 # ---- set dimensions (model metres). Cut plane y = 0; the camera stays at y < 0.
@@ -753,9 +754,16 @@ class Scene:
         d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
         return Tg + dist * d, Tg, lens
 
+    @staticmethod
+    def full():
+        """frame 1 = last frame: the whole mile-deep shaft under the yard (a strange thin tower: what is that?)"""
+        Tg = Vector((0.4, 1.2, -19.5))
+        a, e = math.radians(38), math.radians(22)
+        return Tg + 150.0 * Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))), Tg, 105.0
+
     def poses(self):
-        p0 = self.iso(42)
-        p1 = self.iso(36)
+        p0 = self.iso(42, 72)                            # where the fast zoom-in hook lands: the pond
+        p1 = self.iso(36, 72)
         floor = (Vector((0.7, -4.8, FLOOR_Z + 1.25)), Vector((0.35, 0.6, FLOOR_Z + 0.5)), 26.0)
         drift = (Vector((-0.2, -5.0, FLOOR_Z + 1.4)), Vector((0.45, 0.6, FLOOR_Z + 0.55)), 26.0)
         wide = (Vector((6.5, -40.0, -21.0)), Vector((5.0, 1.0, -20.5)), 26.0)
@@ -796,15 +804,17 @@ class Scene:
 
     def cam_state(self, f):
         p0, p1, floor, drift, wide = self.poses()
-        if f <= DIVE0:                                   # mild orbit in the diorama (starts and ends at rest)
-            return self.spiral(p0, p1, (f - 1) / (DIVE0 - 1))
+        if f <= HOOK1:                                   # C24: fast zoom-in hook, the whole mile -> the pond
+            return self.spiral(self.full(), p0, (f - 1) / (HOOK1 - 1))
+        if f <= DIVE0:                                   # mild orbit at the pond (starts and ends at rest)
+            return self.spiral(p0, p1, (f - HOOK1) / (DIVE0 - HOOK1))
         if f <= DIVE1:
             return self.dive_state(f)
         if f <= B_TEST:                                  # the camera's rest: a slow drift round the floor
             return self.spiral(floor, drift, (f - DIVE1) / (B_TEST - DIVE1))
         if f <= RISE0:                                   # pull back to show the whole depth (and Baikal)
             return self.spiral(drift, wide, (f - B_TEST) / (RISE0 - B_TEST))
-        return self.spiral(wide, p0, (f - RISE0) / (FRAMES - RISE0), turn=0.0)   # ONE spiral rise = frame 1
+        return self.spiral(wide, self.full(), (f - RISE0) / (FRAMES - RISE0), turn=0.0)   # ONE spiral rise = frame 1
 
     def camera(self):
         scene = bpy.context.scene
@@ -825,7 +835,8 @@ class Scene:
             cd.lens = lens
             cd.keyframe_insert("lens", frame=f)
             set_interp(cd, "lens", f, "LINEAR")
-        EVENTS.append((B_HOOK + 6, "thud"))
+        EVENTS.append((2, "whoosh"))                     # the hook zoom
+        EVENTS.append((HOOK1 - 2, "thud"))              # ...lands on the pond
         EVENTS.append((DIVE0, "whoosh"))
 
     def lilies(self):

@@ -64,6 +64,7 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 | C21 | **Light the characters, don't blow them out** (review rmxli2nkp). A practical light (lamp, fire) gives a warm cel band on faces turned to it and a soft haze, never a white-hot glare; bloom only on small emissive bits. | *Manual: still of the light beat* |
 | C22 | **Particles are small sparks** (review rmxlmpqqh). Glowing particles (warm air, embers, magic) are tiny hot points like fireflies: a bright core, a soft bloom halo, mostly tiny with a few bigger glows and little satellites, scattered. Never chunky blobs or lumpy balls. | `check_particles` (scene `QA_PARTICLES`: under 1.6% of the frame height on screen at every frame) |
 | C23 | **Both halves of the subject match** (review rmxlmpqqh: the near half of the dome looked different from the far half). A stand-in (cut-away shell, X-ray half) is built like the half it mirrors: the same blocks, rows, seams, bevels and shading. Seams are drawn the same way on both halves at every distance, not only where the ink hull happens to catch them. | `check_twins` (scene `QA_TWINS`: same piece count as its twin) |
+| C24 | **Every video opens on a fast zoom-in hook** (owner, after igloo #16 shipped without one). Frame 1 shows something strange the viewer wants to figure out (e.g. the whole mile-deep shaft as a thin tower under a yard), then within ~1 s one eased push-in (dolly + lens, a single smootherstep, starting at once) lands on the subject, with a whoosh and a landing hit. The framed width shrinks ≥ 2.5× in the first 45 frames. It is a camera move, not a lens-only snap zoom (C15), and the ending pulls back out to the frame-1 pose (loop). | `check_hook` |
 
 ## Art direction (taste: the defaults for every new video)
 
@@ -72,7 +73,7 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
   saturation 1.12, vignette 0.2, grain ≤ 0.015.
 - **World:** a grounded, real place (a neighbourhood with houses, road, trees, hills) instead of floating islands
   or flat cloud cards. The sky is a gradient with depth.
-- **Opening hook / ending:** an isometric 2.5D diorama (near-orthographic: long lens from far away, ~35° down,
+- **Opening hook / ending:** always the C24 fast zoom-in first (wide strange view → subject in ~1 s). Then an isometric 2.5D diorama (near-orthographic: long lens from far away, ~35° down,
   corner-on): the place as a little plateau on a frozen sea, wind gusts sweeping across, then a mild orbit and
   a dolly-zoom dive into the X-ray reveal. The ending pulls back out to the same pose (loop).
   No handheld camera wiggle and no snap lens changes (review rmxjbwqhk, C15).
