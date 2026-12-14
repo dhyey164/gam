@@ -141,6 +141,9 @@ in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) li
   3. Send the new rules to the script-writing session (`session_01T1fr4BAT73CkMHJ1rC6HE8`) so it plans the next
      production sheets with them.
   4. In the reply on the review thread, list which rule or check each note became.
+- **Replies must show on the page** (owner: "i dont see your replies"). The owner reads answers in the page's
+  "Claude's replies" panel, not in the comment thread. After every `reply_comment` on a review, also `db_write`
+  `replies/<review id>` = `{review, video, at (ISO time), text}` with the same text (plain text, no markdown).
 
 ## Workflow notes
 
