@@ -1,0 +1,407 @@
+[
+{
+"word": "Let's",
+"start": 0.0,
+"end": 0.258
+},
+{
+"word": "drop",
+"start": 0.28,
+"end": 0.495
+},
+{
+"word": "a",
+"start": 0.513,
+"end": 0.599
+},
+{
+"word": "pebble",
+"start": 0.607,
+"end": 0.907
+},
+{
+"word": "a",
+"start": 0.933,
+"end": 1.019
+},
+{
+"word": "mile",
+"start": 1.027,
+"end": 1.241
+},
+{
+"word": "down,",
+"start": 1.26,
+"end": 1.518
+},
+{
+"word": "and",
+"start": 1.54,
+"end": 1.712
+},
+{
+"word": "meet",
+"start": 1.727,
+"end": 1.941
+},
+{
+"word": "what",
+"start": 1.96,
+"end": 2.175
+},
+{
+"word": "lives",
+"start": 2.193,
+"end": 2.451
+},
+{
+"word": "there.",
+"start": 2.473,
+"end": 2.774
+},
+{
+"word": "Ten",
+"start": 3.53,
+"end": 3.724
+},
+{
+"word": "meters:",
+"start": 3.74,
+"end": 4.128
+},
+{
+"word": "the",
+"start": 4.161,
+"end": 4.355
+},
+{
+"word": "pressure",
+"start": 4.372,
+"end": 4.807
+},
+{
+"word": "has",
+"start": 4.845,
+"end": 5.039
+},
+{
+"word": "already",
+"start": 5.056,
+"end": 5.443
+},
+{
+"word": "doubled.",
+"start": 5.477,
+"end": 5.912
+},
+{
+"word": "Two",
+"start": 6.23,
+"end": 6.458
+},
+{
+"word": "hundred",
+"start": 6.478,
+"end": 6.933
+},
+{
+"word": "meters:",
+"start": 6.973,
+"end": 7.428
+},
+{
+"word": "the",
+"start": 7.468,
+"end": 7.696
+},
+{
+"word": "sunlight",
+"start": 7.716,
+"end": 8.228
+},
+{
+"word": "is",
+"start": 8.273,
+"end": 8.444
+},
+{
+"word": "gone.",
+"start": 8.459,
+"end": 8.8
+},
+{
+"word": "Five",
+"start": 9.28,
+"end": 9.558
+},
+{
+"word": "hundred:",
+"start": 9.582,
+"end": 10.082
+},
+{
+"word": "just",
+"start": 10.126,
+"end": 10.404
+},
+{
+"word": "under",
+"start": 10.428,
+"end": 10.761
+},
+{
+"word": "four",
+"start": 10.79,
+"end": 11.068
+},
+{
+"word": "degrees,",
+"start": 11.092,
+"end": 11.592
+},
+{
+"word": "all",
+"start": 11.636,
+"end": 11.858
+},
+{
+"word": "year.",
+"start": 11.878,
+"end": 12.211
+},
+{
+"word": "Half",
+"start": 13.09,
+"end": 13.311
+},
+{
+"word": "an",
+"start": 13.33,
+"end": 13.462
+},
+{
+"word": "hour",
+"start": 13.474,
+"end": 13.695
+},
+{
+"word": "later,",
+"start": 13.714,
+"end": 14.023
+},
+{
+"word": "it",
+"start": 14.3,
+"end": 14.499
+},
+{
+"word": "lands.",
+"start": 14.516,
+"end": 14.98
+},
+{
+"word": "Down",
+"start": 15.45,
+"end": 15.661
+},
+{
+"word": "here,",
+"start": 15.679,
+"end": 15.932
+},
+{
+"word": "it's",
+"start": 15.954,
+"end": 16.165
+},
+{
+"word": "like",
+"start": 16.183,
+"end": 16.394
+},
+{
+"word": "two",
+"start": 16.412,
+"end": 16.581
+},
+{
+"word": "adults",
+"start": 16.595,
+"end": 16.89
+},
+{
+"word": "standing",
+"start": 16.916,
+"end": 17.295
+},
+{
+"word": "on",
+"start": 17.328,
+"end": 17.454
+},
+{
+"word": "every",
+"start": 17.465,
+"end": 17.718
+},
+{
+"word": "fingernail.",
+"start": 17.74,
+"end": 18.246
+},
+{
+"word": "But",
+"start": 18.75,
+"end": 18.896
+},
+{
+"word": "something",
+"start": 18.909,
+"end": 19.273
+},
+{
+"word": "turns",
+"start": 19.305,
+"end": 19.524
+},
+{
+"word": "to",
+"start": 19.543,
+"end": 19.653
+},
+{
+"word": "look:",
+"start": 19.662,
+"end": 19.881
+},
+{
+"word": "a",
+"start": 20.2,
+"end": 20.312
+},
+{
+"word": "Baikal",
+"start": 20.322,
+"end": 20.716
+},
+{
+"word": "sculpin,",
+"start": 20.75,
+"end": 21.256
+},
+{
+"word": "smaller",
+"start": 21.6,
+"end": 21.922
+},
+{
+"word": "than",
+"start": 21.95,
+"end": 22.151
+},
+{
+"word": "your",
+"start": 22.169,
+"end": 22.37
+},
+{
+"word": "hand.",
+"start": 22.388,
+"end": 22.629
+},
+{
+"word": "It's",
+"start": 23.0,
+"end": 23.209
+},
+{
+"word": "real:",
+"start": 23.227,
+"end": 23.478
+},
+{
+"word": "they",
+"start": 23.65,
+"end": 23.785
+},
+{
+"word": "live",
+"start": 23.797,
+"end": 23.931
+},
+{
+"word": "near",
+"start": 23.943,
+"end": 24.078
+},
+{
+"word": "the",
+"start": 24.09,
+"end": 24.198
+},
+{
+"word": "bottom",
+"start": 24.207,
+"end": 24.396
+},
+{
+"word": "of",
+"start": 24.412,
+"end": 24.493
+},
+{
+"word": "Lake",
+"start": 24.6,
+"end": 24.848
+},
+{
+"word": "Baikal,",
+"start": 24.869,
+"end": 25.266
+},
+{
+"word": "the",
+"start": 25.5,
+"end": 25.664
+},
+{
+"word": "deepest",
+"start": 25.678,
+"end": 26.005
+},
+{
+"word": "lake",
+"start": 26.033,
+"end": 26.238
+},
+{
+"word": "on",
+"start": 26.256,
+"end": 26.378
+},
+{
+"word": "Earth.",
+"start": 26.389,
+"end": 26.675
+},
+{
+"word": "So,",
+"start": 26.93,
+"end": 27.178
+},
+{
+"word": "drop",
+"start": 27.4,
+"end": 27.545
+},
+{
+"word": "another",
+"start": 27.557,
+"end": 27.788
+},
+{
+"word": "pebble?",
+"start": 27.809,
+"end": 28.04
+}
+]

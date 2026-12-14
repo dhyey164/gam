@@ -159,6 +159,42 @@ def draw_hearts(over, i, f0, k):
 CTX = {}
 
 
+def draw_goalbar(over, gb, i, k):
+    """the video's GOAL as a progress bar down the right edge: a rail from the surface to the goal, a fill that
+    follows the pebble, checkpoint ticks that light up as it passes them, and the goal flag at the bottom.
+    gb = {"f0", "f1", "fill": {frame: 0..1}, "ticks": [[frac, text]], "goal": text, "title": text}"""
+    if not gb["f0"] <= i <= gb["f1"]:
+        return
+    s = ease_pop(min(i - gb["f0"], gb["f1"] - i) / 8)
+    if s <= 0.01:
+        return
+    W, H = over.size
+    d = ImageDraw.Draw(over)
+    u = gb["fill"].get(str(i), 0.0)
+    x, y0, y1, w = int(W - 92 * k), int(300 * k), int(1180 * k), int(30 * k * s)
+    title = font(int(30 * k * s), black=True)
+    d.text((x, y0 - int(44 * k)), gb["title"], font=title, fill="white", stroke_width=max(2, int(5 * k)),
+           stroke_fill=INK, anchor="mm")
+    d.rounded_rectangle([x - w // 2, y0, x + w // 2, y1], radius=w // 2, fill=(28, 34, 58), outline=INK,
+                        width=max(2, int(5 * k)))
+    yf = int(y0 + (y1 - y0) * u)
+    if yf > y0 + 4:
+        d.rounded_rectangle([x - w // 2 + 5, y0 + 5, x + w // 2 - 5, max(y0 + 6, yf)], radius=w // 2 - 5, fill=YELLOW)
+    tf = font(int(28 * k * s), black=True)
+    for frac, text in gb["ticks"]:
+        yt = int(y0 + (y1 - y0) * frac)
+        lit = u >= frac
+        d.ellipse([x - 13 * k, yt - 13 * k, x + 13 * k, yt + 13 * k], fill=GREEN if lit else (200, 205, 215),
+                  outline=INK, width=max(2, int(4 * k)))
+        d.text((x - 26 * k, yt), text, font=tf, fill="white" if lit else (190, 195, 210),
+               stroke_width=max(2, int(5 * k)), stroke_fill=INK, anchor="rm")
+    gl = u >= 0.999
+    d.text((x - 26 * k, y1 + 6 * k), gb["goal"], font=font(int(34 * k * s), black=True), fill=YELLOW if gl else "white",
+           stroke_width=max(2, int(6 * k)), stroke_fill=INK, anchor="rm")
+    d.polygon([(x, y1 + 30 * k), (x, y1 - 10 * k), (x + 34 * k, y1 + 2 * k)], fill=PINK if gl else (220, 220, 230),
+              outline=INK)
+
+
 def compose_frame(args):
     fp, outp = args
     meta, chunks = CTX["meta"], CTX["chunks"]
@@ -174,6 +210,8 @@ def compose_frame(args):
             s = ease_pop((i - (chip[3] if len(chip) > 3 else f0)) / 6)   # 4th item: pop-in frame (a counting chip)
             if s > 0.01:
                 draw_ff_chip(d, int(48 * k), int(80 * k), text, 1.35 * k * s)
+    if "goalbar" in meta:
+        draw_goalbar(over, meta["goalbar"], i, k)
     for lab in meta["labels"]:
         if lab["f0"] <= i <= lab["f1"]:
             ax, ay = lab["pos"][str(i)]
