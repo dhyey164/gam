@@ -1,402 +1,402 @@
 [
 {
 "word": "This",
-"start": 0.42,
-"end": 0.677
+"start": 0.02,
+"end": 0.268
 },
 {
 "word": "backyard",
-"start": 0.705,
-"end": 1.167
+"start": 0.296,
+"end": 0.742
 },
 {
 "word": "pond",
-"start": 1.218,
-"end": 1.475
+"start": 0.792,
+"end": 1.04
 },
 {
 "word": "is",
-"start": 1.504,
-"end": 1.657
+"start": 1.068,
+"end": 1.216
 },
 {
 "word": "one",
-"start": 1.675,
-"end": 1.88
+"start": 1.233,
+"end": 1.431
 },
 {
 "word": "mile",
-"start": 1.903,
-"end": 2.159
+"start": 1.454,
+"end": 1.702
 },
 {
 "word": "deep.",
-"start": 2.188,
-"end": 2.496
+"start": 1.729,
+"end": 2.027
 },
 {
 "word": "Something",
-"start": 2.66,
-"end": 3.036
+"start": 2.38,
+"end": 2.763
 },
 {
 "word": "lives",
-"start": 3.078,
-"end": 3.304
+"start": 2.805,
+"end": 3.035
 },
 {
 "word": "down",
-"start": 3.329,
-"end": 3.517
+"start": 3.06,
+"end": 3.251
 },
 {
 "word": "there.",
-"start": 3.538,
-"end": 3.801
+"start": 3.272,
+"end": 3.54
 },
 {
 "word": "Ten",
-"start": 4.1,
-"end": 4.279
+"start": 4.06,
+"end": 4.233
 },
 {
 "word": "meters",
-"start": 4.299,
-"end": 4.613
+"start": 4.252,
+"end": 4.555
 },
 {
 "word": "down,",
-"start": 4.648,
-"end": 4.917
+"start": 4.589,
+"end": 4.849
 },
 {
 "word": "the",
-"start": 4.946,
-"end": 5.126
+"start": 4.877,
+"end": 5.051
 },
 {
 "word": "pressure",
-"start": 5.146,
-"end": 5.549
+"start": 5.07,
+"end": 5.459
 },
 {
 "word": "already",
-"start": 5.594,
-"end": 5.952
+"start": 5.503,
+"end": 5.849
 },
 {
 "word": "doubles.",
-"start": 5.992,
-"end": 6.395
+"start": 5.887,
+"end": 6.277
 },
 {
 "word": "By",
-"start": 6.58,
-"end": 6.752
+"start": 6.76,
+"end": 6.914
 },
 {
 "word": "200",
-"start": 6.771,
-"end": 6.999
+"start": 6.931,
+"end": 7.135
 },
 {
 "word": "meters,",
-"start": 7.025,
-"end": 7.482
+"start": 7.158,
+"end": 7.568
 },
 {
 "word": "almost",
-"start": 7.533,
-"end": 7.933
+"start": 7.613,
+"end": 7.971
 },
 {
 "word": "all",
-"start": 7.978,
-"end": 8.207
+"start": 8.011,
+"end": 8.216
 },
 {
 "word": "the",
-"start": 8.232,
-"end": 8.461
+"start": 8.239,
+"end": 8.444
 },
 {
 "word": "sunlight",
-"start": 8.486,
-"end": 9.001
+"start": 8.466,
+"end": 8.927
 },
 {
 "word": "is",
-"start": 9.058,
-"end": 9.23
+"start": 8.978,
+"end": 9.132
 },
 {
 "word": "gone.",
-"start": 9.249,
-"end": 9.592
+"start": 9.149,
+"end": 9.456
 },
 {
 "word": "Then",
-"start": 9.93,
-"end": 10.165
+"start": 9.99,
+"end": 10.247
 },
 {
 "word": "the",
-"start": 10.191,
-"end": 10.379
+"start": 10.275,
+"end": 10.481
 },
 {
 "word": "temperature",
-"start": 10.4,
-"end": 10.964
+"start": 10.504,
+"end": 11.12
 },
 {
 "word": "stops",
-"start": 11.027,
-"end": 11.309
+"start": 11.189,
+"end": 11.497
 },
 {
 "word": "changing:",
-"start": 11.34,
-"end": 11.81
+"start": 11.531,
+"end": 12.045
 },
 {
 "word": "just",
-"start": 11.862,
-"end": 12.097
+"start": 12.102,
+"end": 12.359
 },
 {
 "word": "under",
-"start": 12.123,
-"end": 12.405
+"start": 12.387,
+"end": 12.696
 },
 {
 "word": "four",
-"start": 12.437,
-"end": 12.672
+"start": 12.73,
+"end": 12.987
 },
 {
 "word": "degrees,",
-"start": 12.698,
-"end": 13.121
+"start": 13.015,
+"end": 13.478
 },
 {
 "word": "all",
-"start": 13.168,
-"end": 13.356
+"start": 13.529,
+"end": 13.735
 },
 {
 "word": "year.",
-"start": 13.377,
-"end": 13.659
+"start": 13.757,
+"end": 14.066
 },
 {
 "word": "A",
-"start": 14.04,
-"end": 14.119
+"start": 14.53,
+"end": 14.612
 },
 {
 "word": "pebble",
-"start": 14.127,
-"end": 14.403
+"start": 14.621,
+"end": 14.909
 },
 {
 "word": "would",
-"start": 14.433,
-"end": 14.669
+"start": 14.941,
+"end": 15.187
 },
 {
 "word": "take",
-"start": 14.695,
-"end": 14.892
+"start": 15.214,
+"end": 15.419
 },
 {
 "word": "about",
-"start": 14.914,
-"end": 15.15
+"start": 15.442,
+"end": 15.689
 },
 {
 "word": "half",
-"start": 15.176,
-"end": 15.372
+"start": 15.716,
+"end": 15.921
 },
 {
 "word": "an",
-"start": 15.394,
-"end": 15.512
+"start": 15.944,
+"end": 16.067
 },
 {
 "word": "hour",
-"start": 15.525,
-"end": 15.722
+"start": 16.081,
+"end": 16.286
 },
 {
 "word": "to",
-"start": 15.744,
-"end": 15.862
+"start": 16.309,
+"end": 16.432
 },
 {
 "word": "sink",
-"start": 15.875,
-"end": 16.071
+"start": 16.446,
+"end": 16.651
 },
 {
 "word": "this",
-"start": 16.093,
-"end": 16.29
+"start": 16.674,
+"end": 16.879
 },
 {
 "word": "far.",
-"start": 16.312,
-"end": 16.508
+"start": 16.902,
+"end": 17.107
 },
 {
 "word": "At",
-"start": 16.79,
-"end": 16.919
+"start": 17.49,
+"end": 17.615
 },
 {
 "word": "the",
-"start": 16.933,
-"end": 17.105
+"start": 17.629,
+"end": 17.795
 },
 {
 "word": "bottom,",
-"start": 17.124,
-"end": 17.468
+"start": 17.814,
+"end": 18.147
 },
 {
 "word": "it's",
-"start": 17.507,
-"end": 17.722
+"start": 18.184,
+"end": 18.392
 },
 {
 "word": "like",
-"start": 17.746,
-"end": 17.961
+"start": 18.415,
+"end": 18.623
 },
 {
 "word": "two",
-"start": 17.984,
-"end": 18.156
+"start": 18.646,
+"end": 18.813
 },
 {
 "word": "grown",
-"start": 18.176,
-"end": 18.434
+"start": 18.831,
+"end": 19.081
 },
 {
 "word": "adults",
-"start": 18.462,
-"end": 18.763
+"start": 19.109,
+"end": 19.4
 },
 {
 "word": "standing",
-"start": 18.797,
-"end": 19.184
+"start": 19.432,
+"end": 19.807
 },
 {
 "word": "on",
-"start": 19.227,
-"end": 19.356
+"start": 19.849,
+"end": 19.974
 },
 {
 "word": "every",
-"start": 19.37,
-"end": 19.628
+"start": 19.988,
+"end": 20.237
 },
 {
 "word": "fingernail.",
-"start": 19.657,
-"end": 20.173
+"start": 20.265,
+"end": 20.765
 },
 {
 "word": "A",
-"start": 20.67,
-"end": 20.848
+"start": 21.26,
+"end": 21.43
 },
 {
 "word": "real",
-"start": 20.868,
-"end": 21.314
+"start": 21.449,
+"end": 21.873
 },
 {
 "word": "lake",
-"start": 21.364,
-"end": 21.81
+"start": 21.92,
+"end": 22.344
 },
 {
 "word": "goes",
-"start": 21.86,
-"end": 22.306
+"start": 22.391,
+"end": 22.815
 },
 {
 "word": "deeper:",
-"start": 22.356,
-"end": 23.069
+"start": 22.862,
+"end": 23.541
 },
 {
 "word": "Baikal,",
-"start": 23.149,
-"end": 23.863
+"start": 23.616,
+"end": 24.295
 },
 {
 "word": "1,642",
-"start": 23.942,
-"end": 24.477
+"start": 24.37,
+"end": 24.879
 },
 {
 "word": "meters,",
-"start": 24.537,
-"end": 25.251
+"start": 24.936,
+"end": 25.615
 },
 {
 "word": "and",
-"start": 25.57,
-"end": 25.761
+"start": 25.94,
+"end": 26.114
 },
 {
 "word": "fish",
-"start": 25.782,
-"end": 26.02
+"start": 26.133,
+"end": 26.351
 },
 {
 "word": "live",
-"start": 26.046,
-"end": 26.284
+"start": 26.375,
+"end": 26.592
 },
 {
 "word": "near",
-"start": 26.311,
-"end": 26.549
+"start": 26.617,
+"end": 26.834
 },
 {
 "word": "the",
-"start": 26.575,
-"end": 26.766
+"start": 26.858,
+"end": 27.032
 },
 {
 "word": "very",
-"start": 26.787,
-"end": 27.025
+"start": 27.052,
+"end": 27.269
 },
 {
 "word": "bottom",
-"start": 27.052,
-"end": 27.385
+"start": 27.293,
+"end": 27.598
 },
 {
 "word": "of",
-"start": 27.422,
-"end": 27.565
+"start": 27.632,
+"end": 27.762
 },
 {
 "word": "its",
-"start": 27.581,
-"end": 27.771
+"start": 27.777,
+"end": 27.951
 },
 {
 "word": "mile.",
-"start": 27.793,
-"end": 28.078
+"start": 27.97,
+"end": 28.231
 }
 ]

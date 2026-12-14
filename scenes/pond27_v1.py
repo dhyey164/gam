@@ -50,7 +50,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(__file__))
 from toonreel.toon import key, set_interp  # noqa: E402
 
-FPS, VOFF = 30, 0.0
+FPS, VOFF = 30, 0.4                              # the narrator take starts at 0.4 s (words_vo is take time)
 WORDS = json.load(open(os.path.join(ROOT, "assets/pond27/words_vo.json")))     # locked VO, line times from the take
 assert len(WORDS) == 80, "narration must be the locked 80-word script"
 FRAMES = 870
@@ -61,9 +61,10 @@ def T(t):                       # sheet time (s, lead included) -> frame
 
 
 # beats = when each VO line starts (locked take, video time; the voice sits at 0.4 s)
-B_HOOK, B_DIVE, B_PRESS, B_DARK, B_TEMP = T(0.42), T(2.66), T(4.10), T(6.58), T(9.93)
-B_PEB, B_THREAT, B_TEST, B_REVEAL, B_LOOP = T(14.04), T(16.79), T(20.67), T(23.2), T(25.57)
-PEB_IN, PEB_LAND = 30, T(15.9)                  # the pebble plops in at 1.0 s, lands on "sink this far"
+# (narrator C11 take: assets/pond27/vo_27_narrator_c11.wav, placed at 0.4 s)
+B_HOOK, B_DIVE, B_PRESS, B_DARK, B_TEMP = T(0.42), T(2.78), T(4.46), T(7.16), T(10.39)
+B_PEB, B_THREAT, B_TEST, B_REVEAL, B_LOOP = T(14.93), T(17.89), T(21.66), T(23.9), T(26.34)
+PEB_IN, PEB_LAND = 30, T(16.9)                  # the pebble plops in at 1.0 s, lands on "sink this far"
 DIVE0, DIVE1 = B_DIVE, B_PEB                    # ONE eased spiral dive, at the floor before the pebble lands
 RISE0 = B_REVEAL                                # ONE eased spiral rise back to the frame-1 pose
 
@@ -532,21 +533,21 @@ class Scene:
 
         def pos(f):
             u = smooth01((f - f0) / (B_DARK - 12 - f0))
-            return Vector((1.28, 0.35, WATER_Z - 0.05 + (z10 - 0.5 - WATER_Z) * u))
+            return Vector((1.28, 0.6, WATER_Z - 0.05 + (z10 - 0.5 - WATER_Z) * u))
         bake(root, pos, f0, f1, 2, scl=lambda f: max(1e-4, min(1.0, (f - f0) / 8, (f1 - f) / 6)))
         kscale(root, 1, HIDE)
         bal = bpy.data.objects["Balloon"]
         key(bal, "scale", f0, (1, 1, 1))
         key(bal, "scale", B_DARK - 12, (0.79, 0.79, 0.79))   # volume halves: radius x 0.79
         EVENTS.append((B_PRESS + 30, "pop"))
-        LABELS.append(("2× PRESSURE", (1.28, 0.2, z10 + 0.35), B_PRESS + 42, B_DARK - 4))
+        LABELS.append(("2× PRESSURE", (1.28, 0.45, z10 + 0.35), B_PRESS + 42, B_DARK - 4))
 
     # ---- the pebble: the timer for the whole video. Plops in at 1.0 s, sinks ahead of the camera all the way
     # down, lands on the floor on "sink this far" with a silt puff and a "~30 MIN TO SINK" clock chip.
     def pebble(self):
         o = uv_sphere("SinkPebble", 0.09, "pebble", sz=0.72, sx=1.15)
         top = Vector((PEB_X + 0.1, PEB_Y, 1.2))
-        land = Vector((PEB_X, PEB_Y, FLOOR_Z + 0.065))
+        land = Vector((PEB_X, PEB_Y, FLOOR_Z + 0.11))    # rests on the silt (any tumble angle)
 
         def zdive(f):
             return self.dive_state(min(max(f, DIVE0), DIVE1))[1].z + 0.55       # just above the frame centre
@@ -581,7 +582,7 @@ class Scene:
             kscale(r, f0 + 24, HIDE)
         EVENTS.append((PEB_IN, "plip"))
         LABELS.append(("~30 MIN TO SINK", (PEB_X - 0.3, PEB_Y - 0.4, FLOOR_Z + 0.9), PEB_LAND, B_THREAT + 20))
-        LABELS.append(("DEEPER THAN ANY MILITARY SUB HAS DIVED", (-0.8, 0.3, self.model_z(30)), T(3.7), T(5.4)))
+        LABELS.append(("DEEPER THAN ANY MILITARY SUB HAS DIVED", (-0.8, 0.3, self.model_z(30)), T(4.0), T(5.8)))
 
     # ---- "the temperature stops changing": a thermometer rides beside us; its red column falls as we sink,
     # then stops dead at just under 4 °C and stays there (a little lock tick)
@@ -787,7 +788,7 @@ class Scene:
             key(dsh, "scale", B_LOOP - 9 + k // 2, (1e-4, 1, 1), "LINEAR")
         EVENTS.append((f0 + 8, "pop"))
         EVENTS.append((f0 + 62, "chime"))
-        LABELS.append(("BAIKAL 1,642 M", (COL[1] + 4.6, -0.05, zb - 1.5), f0 + 40, B_REVEAL + 10))
+        LABELS.append(("BAIKAL 1,642 M", (COL[1] + 4.6, -0.05, zb - 1.5), T(23.3), T(26.2)))     # on "Baikal, 1,642 meters"
 
     # ---- strata tick as the camera rises past them (beat 8)
     def ticks(self):
