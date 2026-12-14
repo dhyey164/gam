@@ -171,9 +171,9 @@ def draw_goalbar(over, gb, i, k):
     W, H = over.size
     d = ImageDraw.Draw(over)
     u = gb["fill"].get(str(i), 0.0)
-    x, y0, y1, w = int(W - 92 * k), int(300 * k), int(1180 * k), int(30 * k * s)
+    x, y0, y1, w = int(70 * k), int(250 * k), int(1100 * k), int(26 * k * s)
     title = font(int(30 * k * s), black=True)
-    d.text((x, y0 - int(44 * k)), gb["title"], font=title, fill="white", stroke_width=max(2, int(5 * k)),
+    d.text((x + int(10 * k), y0 - int(34 * k)), gb["title"], font=title, fill="white", stroke_width=max(2, int(5 * k)),
            stroke_fill=INK, anchor="mm")
     d.rounded_rectangle([x - w // 2, y0, x + w // 2, y1], radius=w // 2, fill=(28, 34, 58), outline=INK,
                         width=max(2, int(5 * k)))
@@ -186,10 +186,10 @@ def draw_goalbar(over, gb, i, k):
         lit = u >= frac
         d.ellipse([x - 13 * k, yt - 13 * k, x + 13 * k, yt + 13 * k], fill=GREEN if lit else (200, 205, 215),
                   outline=INK, width=max(2, int(4 * k)))
-        d.text((x - 26 * k, yt), text, font=tf, fill="white" if lit else (190, 195, 210),
-               stroke_width=max(2, int(5 * k)), stroke_fill=INK, anchor="rm")
+        d.text((x + 24 * k, yt), text, font=tf, fill="white" if lit else (190, 195, 210),
+               stroke_width=max(2, int(5 * k)), stroke_fill=INK, anchor="lm")
     gl = u >= 0.999
-    d.text((x - 26 * k, y1 + 6 * k), gb["goal"], font=font(int(34 * k * s), black=True), fill=YELLOW if gl else "white",
+    d.text((x + 24 * k, y1 + 6 * k), gb["goal"], font=font(int(34 * k * s), black=True), fill=YELLOW if gl else "white",
            stroke_width=max(2, int(6 * k)), stroke_fill=INK, anchor="rm")
     d.polygon([(x, y1 + 30 * k), (x, y1 - 10 * k), (x + 34 * k, y1 + 2 * k)], fill=PINK if gl else (220, 220, 230),
               outline=INK)
@@ -216,6 +216,8 @@ def compose_frame(args):
         if lab["f0"] <= i <= lab["f1"]:
             ax, ay = lab["pos"][str(i)]
             ay = min(ay, 0.66)                 # never sit on the caption line (y ~0.74)
+            if "goalbar" in meta:
+                ax = max(ax, 0.2)              # nor on the GOAL bar at the left edge
             draw_label(over, lab["text"], ax, ay, (i - lab["f0"]) / 7, k)
     if "check" in meta and i >= meta["check"]:
         draw_check(over, (i - meta["check"]) / 8, k)

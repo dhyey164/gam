@@ -385,7 +385,7 @@ class Scene(v1.Scene):
         for f in range(f0, f1 + 2):
             scene.frame_set(f)
             P[f] = peb.matrix_world.translation.copy()
-        pos = lambda f: P[f] + Vector((-0.55, 0.0, -0.35))                      # noqa: E731
+        pos = lambda f: P[f] + Vector((-0.36, -0.05, -0.4))                      # noqa: E731
         bake(root, pos, f0, f1, 2, scl=lambda f: max(1e-4, min(1.0, (f - f0) / 8, (f1 - f) / 8)))
         kscale(root, 1, HIDE)
         key(col, "scale", f0, (1, 1, 0.85))
@@ -414,7 +414,7 @@ class Scene(v1.Scene):
         for f in range(f0, f1 + 2):
             scene.frame_set(min(f, PEB_LAND))
             P[f] = peb.matrix_world.translation.copy()
-        bake(root, lambda f: P[f] + Vector((0.5, -0.05, 0.25)), f0, f1, 2,
+        bake(root, lambda f: P[f] + Vector((0.34, -0.08, 0.2)), f0, f1, 2,
              scl=lambda f: max(1e-4, min(1.0, (f - f0) / 6, (f1 - f) / 8)))
         kscale(root, 1, HIDE)
         key(hand, "rotation_euler", B_HALF, (0, 0, 0))
