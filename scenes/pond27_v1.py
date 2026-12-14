@@ -51,8 +51,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 from toonreel.toon import key, set_interp  # noqa: E402
 
 FPS, VOFF = 30, 0.0
-WORDS = json.load(open(os.path.join(ROOT, "assets/pond27/words_est.json")))
-assert len(WORDS) == 78, "narration must be the 78-word production-sheet script"
+WORDS = json.load(open(os.path.join(ROOT, "assets/pond27/words_vo.json")))     # locked VO, line times from the take
+assert len(WORDS) == 80, "narration must be the locked 80-word script"
 FRAMES = 870
 
 
@@ -60,18 +60,21 @@ def T(t):                       # sheet time (s, lead included) -> frame
     return int(round(t * FPS))
 
 
-B_HOOK, B_DIVE, B_PRESS, B_DARK, B_TEMP = T(0.4), T(2.8), T(4.4), T(8.0), T(11.6)
-B_THREAT, B_TEST, B_REVEAL, B_LOOP = T(15.6), T(19.8), T(23.0), T(26.0)
-DIVE0, DIVE1 = B_DIVE, B_THREAT                 # ONE eased spiral dive (sheet)
+# beats = when each VO line starts (locked take, video time; the voice sits at 0.4 s)
+B_HOOK, B_DIVE, B_PRESS, B_DARK, B_TEMP = T(0.42), T(2.66), T(4.10), T(6.58), T(9.93)
+B_PEB, B_THREAT, B_TEST, B_REVEAL, B_LOOP = T(14.04), T(16.79), T(20.67), T(23.2), T(25.57)
+PEB_IN, PEB_LAND = 30, T(15.9)                  # the pebble plops in at 1.0 s, lands on "sink this far"
+DIVE0, DIVE1 = B_DIVE, B_PEB                    # ONE eased spiral dive, at the floor before the pebble lands
 RISE0 = B_REVEAL                                # ONE eased spiral rise back to the frame-1 pose
 
 HIDE = (1e-4, 1e-4, 1e-4)
 EVENTS = []                                     # (frame, sfx kind) for sunny_audio
 LABELS = []                                     # (text, world pos, f0, f1) for the compositor
 QA_ZFRAMES = [30, 150, 300, 420, 520, 640, 740, 860]
-QA_MOVERS = ("PondKoi", "HeroKoi", "Nerpa", "Golo", "Sculpin", "Balloon")
+QA_MOVERS = ("PondKoi", "HeroKoi", "Nerpa", "Golo", "Sculpin", "Balloon", "SinkPebble")
 QA_SOLIDS = ("Shaft", "Plateau", "Floor", "Rock")
 QA_AMBIENT = ("Rise",)                          # looping bubbles up the shaft
+PEB_X, PEB_Y = -1.0, 0.2                        # where the timer pebble sinks and lands
 HOOK1 = 28                                      # C24: the fast zoom-in hook lands at 0.9 s
 rnd = random.Random(27)
 
@@ -101,6 +104,7 @@ PAL = {                                         # blockout greys + story tints o
     "shirt": (0.30, 0.45, 0.80), "shirt2": (0.85, 0.40, 0.35), "pants": (0.25, 0.25, 0.32),
     "baikal": (0.98, 0.85, 0.25), "seam": (0.20, 0.20, 0.22), "seamlit": (1.0, 0.85, 0.35),
     "splash": (0.90, 0.97, 1.0), "far": (0.55, 0.62, 0.55), "stir": (0.06, 0.14, 0.24),
+    "glass": (0.85, 0.92, 0.96), "red": (0.90, 0.20, 0.20), "chip": (1.0, 0.85, 0.35),
 }
 SKY = [(-400, (0.01, 0.02, 0.04)), (-60, (0.02, 0.04, 0.08)), (0, (0.05, 0.11, 0.20)),
        (45, (0.35, 0.55, 0.75)), (90, (0.62, 0.80, 0.95)), (300, (0.36, 0.60, 0.92))]   # backdrop z -> colour
@@ -425,7 +429,7 @@ class Scene:
                 box(f"GoloFin{i}{s}", -0.1, 0.25, s * 0.1, s * 0.42, -0.02, 0.0, "golo", g)
             x0, y0 = -0.6 + 0.4 * i, 0.5 + 0.25 * (i % 2)
             z0 = self.dive_state(B_TEMP + 15 + 22 * i)[1].z + 0.4      # they hang where we pass, one after another
-            f0, f1 = B_TEMP - 30, B_THREAT + 30
+            f0, f1 = B_TEMP - 30, B_PEB + 20
 
             def gp(f, x0=x0, y0=y0, z0=z0, i=i):
                 return Vector((x0 + 0.001 * (f - B_TEMP) * (1 if i % 2 else -1), y0 + 0.05 * math.sin(f / 23 + i), z0 + 0.06 * math.sin(f / 17 + i)))
@@ -465,17 +469,29 @@ class Scene:
 
     # ---- "Something lives down there": a faint dark shape stirs far down the shaft and sinks out of sight
     def stir(self):
+        """small and dark, no eyes (the payoff is a 13 cm sculpin): it darts across 50-80 m down, tail flicking,
+        and the kick leaves a little silt puff behind it"""
         root = empty("StirRoot")
-        uv_sphere("StirBody", 0.5, "stir", parent=root, sx=1.8, sy=0.7, sz=0.5)
-        box("StirTail", -1.3, -0.8, -0.04, 0.04, -0.3, 0.3, "stir", root)
-        f0, f1 = B_DIVE + 2, B_PRESS + 10
+        uv_sphere("StirBody", 0.22, "stir", parent=root, sx=1.8, sy=0.7, sz=0.55)
+        box("StirTail", -0.62, -0.36, -0.02, 0.02, -0.13, 0.13, "stir", root)
+        f0, f1 = B_DIVE + 2, B_PRESS + 4
+        za, zb = self.model_z(55), self.model_z(75)
 
         def pos(f):
-            u = smooth01((f - f0) / (f1 - f0))
-            return Vector((-0.3 + 0.5 * u, 0.9, -9.0 - 3.0 * u))
-        bake(root, pos, f0, f1, 2, rot=lambda f: (0, 0, 0.35 * math.sin((f - f0) / 4)),
-             scl=lambda f: max(1e-4, min(1.0, (f - f0) / 10, (f1 - f) / 14)))
+            u = smooth01((f - f0) / (f1 - f0)) ** 0.7                     # a dart: fast off the mark
+            return Vector((-1.0 + 1.9 * u, 0.85, za + (zb - za) * u))
+        bake(root, pos, f0, f1, 2, rot=lambda f: (0, 0, 0.45 * math.sin((f - f0) / 2.2)),
+             scl=lambda f: max(1e-4, min(1.0, (f - f0) / 6, (f1 - f) / 10)))
         kscale(root, 1, HIDE)
+        for i in range(5):                                              # the kick: silt puff where it set off
+            o = uv_sphere(f"StirPuff{i}", 0.07 + 0.02 * i, "sediment", seg=8, ring=5, sz=0.7)
+            c = Vector((-1.0, 0.85, za))
+            d = Vector((math.cos(1.3 * i) * 0.6, 0.1, math.sin(1.3 * i) * 0.5))
+            g0 = f0 + 2 + i
+            bake(o, lambda f, c=c, d=d, g0=g0: c + d * (0.1 + 0.35 * smooth01((f - g0) / 24)), g0, g0 + 34, 2,
+                 scl=lambda f, g0=g0: max(1e-4, min(1.0, (f - g0) / 4, (g0 + 34 - f) / 14)))
+            kscale(o, 1, HIDE)
+        EVENTS.append((f0 + 2, "plip"))
 
     # ---- light: sunbeams + caustics that fade out by -200 m
     def light(self):
@@ -523,7 +539,74 @@ class Scene:
         key(bal, "scale", f0, (1, 1, 1))
         key(bal, "scale", B_DARK - 12, (0.79, 0.79, 0.79))   # volume halves: radius x 0.79
         EVENTS.append((B_PRESS + 30, "pop"))
-        LABELS.append(("2× PRESSURE", (1.28, 0.2, z10 + 0.35), B_PRESS + 30, B_DARK - 4))
+        LABELS.append(("2× PRESSURE", (1.28, 0.2, z10 + 0.35), B_PRESS + 42, B_DARK - 4))
+
+    # ---- the pebble: the timer for the whole video. Plops in at 1.0 s, sinks ahead of the camera all the way
+    # down, lands on the floor on "sink this far" with a silt puff and a "~30 MIN TO SINK" clock chip.
+    def pebble(self):
+        o = uv_sphere("SinkPebble", 0.09, "pebble", sz=0.72, sx=1.15)
+        top = Vector((PEB_X + 0.1, PEB_Y, 1.2))
+        land = Vector((PEB_X, PEB_Y, FLOOR_Z + 0.065))
+
+        def zdive(f):
+            return self.dive_state(min(max(f, DIVE0), DIVE1))[1].z + 0.55       # just above the frame centre
+
+        def pos(f):
+            if f <= PEB_IN:                                             # falls in from above the yard
+                u = max(0.0, (f - (PEB_IN - 14)) / 14)
+                return top.lerp(Vector((PEB_X, PEB_Y, WATER_Z)), u * u)
+            if f <= DIVE0:                                              # drifts down under the lilies
+                u = smooth01((f - PEB_IN) / (DIVE0 - PEB_IN))
+                return Vector((PEB_X, PEB_Y, WATER_Z - 1.4 * u))
+            if f <= DIVE1:                                              # rides ahead of the dive
+                w = smooth01((f - DIVE0) / 40)
+                z = (WATER_Z - 1.4) * (1 - w) + zdive(f) * w
+                return Vector((PEB_X + 0.04 * math.sin(f / 9), PEB_Y, min(z, WATER_Z - 1.4)))
+            u = smooth01((f - DIVE1) / (PEB_LAND - DIVE1))              # settles onto the floor
+            z0 = zdive(DIVE1)
+            return Vector((PEB_X, PEB_Y, z0 + (land.z - z0) * u))
+        bake(o, pos, PEB_IN - 14, PEB_LAND, 1, rot=lambda f: (0.02 * f, 0.013 * f, 0.0),
+             scl=lambda f: max(1e-4, min(1.0, (f - (PEB_IN - 15)) / 5)))
+        kscale(o, 1, HIDE)
+        kscale(o, FRAMES - 30, 1.0)
+        kscale(o, FRAMES - 22, HIDE)                                    # gone before the loop (frame 1 has none)
+        for j in range(2):                                              # plop rings
+            r = cyl(f"PlopRing{j}", 0.12, 0.02, "splash", seg=20, z0=WATER_Z + 0.012, center=(0, 0))
+            r.location = (PEB_X, PEB_Y, 0)
+            f0 = PEB_IN + 4 * j
+            kscale(r, 1, HIDE)
+            kscale(r, f0, HIDE, "LINEAR")
+            kscale(r, f0 + 3, (0.4, 0.4, 1), "LINEAR")
+            kscale(r, f0 + 18, (2.4, 2.4, 1), "BEZIER")
+            kscale(r, f0 + 24, HIDE)
+        EVENTS.append((PEB_IN, "plip"))
+        LABELS.append(("~30 MIN TO SINK", (PEB_X - 0.3, PEB_Y - 0.4, FLOOR_Z + 0.9), PEB_LAND, B_THREAT + 20))
+        LABELS.append(("DEEPER THAN ANY MILITARY SUB HAS DIVED", (-0.8, 0.3, self.model_z(30)), T(3.7), T(5.4)))
+
+    # ---- "the temperature stops changing": a thermometer rides beside us; its red column falls as we sink,
+    # then stops dead at just under 4 °C and stays there (a little lock tick)
+    def thermo(self):
+        root = empty("ThermoRoot")
+        box("ThermoTube", -0.05, 0.05, -0.02, 0.02, 0.0, 1.2, "glass", root)
+        uv_sphere("ThermoBulb", 0.1, "red", parent=root, center=(0, 0, -0.04))
+        col = box("ThermoCol", -0.03, 0.03, -0.03, 0.03, 0.0, 1.0, "red", root)
+        f0, f1 = B_TEMP - 4, B_PEB - 6
+        tl = B_TEMP + 46                                                # the column stops here
+
+        def pos(f):
+            t = self.dive_state(min(f, DIVE1))[1]
+            return Vector((t.x - 0.8, 0.25, t.z - 0.2))
+        bake(root, pos, f0, f1, 2, scl=lambda f: max(1e-4, min(1.0, (f - f0) / 8, (f1 - f) / 8)))
+        kscale(root, 1, HIDE)
+        key(col, "scale", f0, (1, 1, 0.85))
+        key(col, "scale", B_TEMP + 16, (1, 1, 0.85))
+        key(col, "scale", tl, (1, 1, 0.32))                             # falls as we sink...
+        key(col, "scale", f1, (1, 1, 0.32))                             # ...then stops: same all year
+        lock = box("ThermoLock", -0.16, 0.16, -0.035, -0.025, 0.3, 0.34, "chip")   # the "stopped" tick mark
+        bake(lock, pos, tl, f1, 2, scl=lambda f: max(1e-4, min(1.0, (f - tl) / 6, (f1 - f) / 8)))
+        kscale(lock, 1, HIDE)
+        kscale(lock, tl - 1, HIDE)
+        EVENTS.append((tl + 3, "chime"))
 
     # ---- rising bubbles (ambient): from vents in the floor all the way up
     def bubbles(self):
@@ -552,13 +635,13 @@ class Scene:
         for i in range(10):                                  # sediment puffs when we arrive
             a = 2 * math.pi * i / 10
             o = uv_sphere(f"Puff{i}", 0.12, "sediment", seg=8, ring=5, sz=0.7)
-            c = Vector((0.0, 0.8, FLOOR_Z + 0.05))
+            c = Vector((PEB_X, PEB_Y, FLOOR_Z + 0.05))           # silt puff where the pebble lands
             d = Vector((math.cos(a), 0.4 * math.sin(a), 0))
-            f0 = B_THREAT - 4
+            f0 = PEB_LAND
             bake(o, lambda f, c=c, d=d, f0=f0: c + d * (0.25 + 0.6 * smooth01((f - f0) / 30)) + Vector((0, 0, 0.25 * smooth01((f - f0) / 30))),
                  f0, f0 + 40, 2, scl=lambda f, f0=f0: max(1e-4, min(1.0, (f - f0) / 4, (f0 + 40 - f) / 14)))
             kscale(o, 1, HIDE)
-        EVENTS.append((B_THREAT, "thud"))
+        EVENTS.append((PEB_LAND, "thud"))
         # magnifier: bold bezel (navy ink + bright cyan ring) round a dark disc, with the fingertip and figures
         lens = empty("LensRoot", (0.75, -1.8, FLOOR_Z + 1.0))
         lens.rotation_euler = (math.radians(90), 0, 0)               # faces -y (the camera)
@@ -741,7 +824,7 @@ class Scene:
     def depth_map(self):
         global DEPTH_MAP
         zt = {f: self.dive_state(f)[1].z for f in range(DIVE0, DIVE1 + 1)}
-        keys = [(0.0, 0.0), (zt[B_PRESS + 30], 10.0), (zt[B_DARK + 30], 200.0), (zt[B_THREAT - 40], 500.0),
+        keys = [(0.0, 0.0), (zt[B_PRESS + 30], 10.0), (zt[B_DARK + 30], 200.0), (zt[DIVE1 - 40], 500.0),
                 (FLOOR_Z, 1609.0)]
         DEPTH_MAP = keys
 
@@ -853,7 +936,7 @@ class Scene:
 
     def labels_and_events(self):
         LABELS.append(("3.5°C ALL YEAR", (-1.0, 0.2, self.model_z(500) + 0.8), B_TEMP + 10, B_TEMP + 66))
-        LABELS.append(("SEE-THROUGH, ⅓ OIL", (-0.2, 0.75, self.dive_state(B_TEMP + 37)[1].z + 0.9), B_TEMP + 70, B_THREAT - 4))
+        LABELS.append(("SEE-THROUGH, ⅓ OIL", (-0.2, 0.75, self.dive_state(B_TEMP + 37)[1].z + 0.9), B_TEMP + 70, B_PEB - 4))
         LABELS.append(("DARK", (0.0, 0.3, self.model_z(200) - 0.6), B_DARK + 40, B_TEMP - 4))
 
     def build(self):
@@ -867,6 +950,8 @@ class Scene:
         self.stir()
         self.light()
         self.balloon()
+        self.pebble()
+        self.thermo()
         self.bubbles()
         self.floor_beat()
         self.baikal()
@@ -881,9 +966,6 @@ class Scene:
             if f < DIVE0 + 10 or f > FRAMES - 40:
                 out.append([f, f, "−1,609 m", -10 if f < DIVE0 + 10 else FRAMES - 40])        # already up on frame 1 (loop)
                 continue
-            if B_REVEAL <= f <= B_LOOP:
-                out.append([f, f, "25 million years", B_REVEAL])
-                continue
             z = self.cam_state(f)[1].z
             m = 0.0
             for (za, ma), (zb, mb) in zip(DEPTH_MAP, DEPTH_MAP[1:]):
@@ -892,7 +974,7 @@ class Scene:
             if z < FLOOR_Z:
                 m = 1609
             m = int(round(m / (1 if m < 20 else 10))) * (1 if m < 20 else 10)
-            out.append([f, f, f"−{m:,} m" if m else "0 m", DIVE0 + 10 if f < B_REVEAL else B_LOOP + 1])
+            out.append([f, f, f"−{m:,} m" if m else "0 m", DIVE0 + 10])
         return out
 
 
