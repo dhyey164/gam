@@ -734,13 +734,107 @@ def check_hook(mod, win=45, ratio=2.5, start=6):
     print(f"hook: framed width {W[0]:.1f} -> {W[best]:.1f} m by f{best + 1} ({got:.2f}x; need >= {ratio}x in {win} frames)")
 
 
+# ------------------------------------------------------------------ framing and show-what-you-say (C25, C27)
+def _screen_box(scene, cam, prefixes):
+    """union screen box (x0, y0, x1, y1; 0..1, y down) of the visible meshes whose names start with prefixes"""
+    from bpy_extras.object_utils import world_to_camera_view
+    from mathutils import Vector
+    import bpy
+    xs, ys = [], []
+    for o in bpy.data.objects:
+        if o.type != "MESH" or not o.name.startswith(prefixes) or o.hide_render:
+            continue
+        if max(abs(c) for c in o.matrix_world.to_scale()) < 1e-3:
+            continue
+        for c in o.bound_box:
+            v = world_to_camera_view(scene, cam, o.matrix_world @ Vector(c))
+            if v.z > 0:
+                xs.append(v.x)
+                ys.append(1 - v.y)
+    if not xs:
+        return None
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _seen(scene, cam, prefixes):
+    """True if a ray from the camera to the centre of at least one of the objects hits that object first
+    (not hidden behind a disc, a wall or anything else; see-through qa_ghost glows don't block)"""
+    import bpy
+    from mathutils import Vector
+    dg = bpy.context.evaluated_depsgraph_get()
+    eye = cam.matrix_world.translation
+    for o in bpy.data.objects:
+        if o.type != "MESH" or not o.name.startswith(prefixes) or o.hide_render:
+            continue
+        if max(abs(c) for c in o.matrix_world.to_scale()) < 1e-3:
+            continue
+        ctr = o.matrix_world @ (sum((Vector(c) for c in o.bound_box), Vector()) / 8)
+        d = ctr - eye
+        hit, loc, _n, _i, hob = scene.ray_cast(dg, eye, d.normalized(), distance=d.length + 0.05)[:5]
+        while hit and hob.get("qa_ghost"):
+            hit, loc, _n, _i, hob = scene.ray_cast(dg, loc + d.normalized() * 1e-3, d.normalized(), distance=d.length)[:5]
+        if hit and hob.name.startswith(prefixes):
+            return True
+    return False
+
+
+def check_center(mod, subjects, step=3, box=(0.22, 0.2, 0.78, 0.8), max_run=15):
+    """C25 (review rmxmrythn): the subject of each beat sits in the centre of the 9:16 frame. subjects: the scene's
+    QA_SUBJECTS = [(f0, f1, name prefixes)]. Fails when the subject's screen centre stays outside the central box
+    (or off screen) for more than max_run frames in a row."""
+    import bpy
+    scene, cam = bpy.context.scene, bpy.context.scene.camera
+    bad = 0
+    for f0, f1, prefixes in subjects:
+        run, worst = 0, (0, None)
+        for f in range(f0, f1 + 1, step):
+            scene.frame_set(f)
+            b = _screen_box(scene, cam, tuple(prefixes))
+            cx, cy = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) if b else (-1, -1)
+            off = not (box[0] <= cx <= box[2] and box[1] <= cy <= box[3])
+            run = run + step if off else 0
+            if run > worst[0]:
+                worst = (run, (f, cx, cy))
+        if worst[0] > max_run:
+            f, cx, cy = worst[1]
+            bad += 1
+            fail("center", f"{prefixes[0]} (f{f0}-f{f1}) is off-centre for {worst[0]} frames, e.g. f{f} at "
+                           f"({cx:.2f}, {cy:.2f}); keep the subject in the middle of the frame (C25)")
+    print(f"center: {len(subjects)} beat subjects, {bad} off-centre")
+
+
+def check_show(mod, shows, step=3, min_frac=0.6):
+    """C27 (review rmxmrythn): what the narration names is on screen, big enough to recognise on a phone, while it
+    is said. shows: the scene's QA_SHOW = [(words, f0, f1, name prefixes, min height as a fraction of the frame)]."""
+    import bpy
+    scene, cam = bpy.context.scene, bpy.context.scene.camera
+    bad = 0
+    for words, f0, f1, prefixes, min_h in shows:
+        n = ok = 0
+        best = 0.0
+        for f in range(f0, f1 + 1, step):
+            scene.frame_set(f)
+            b = _screen_box(scene, cam, tuple(prefixes))
+            n += 1
+            if b:
+                h = min(b[3], 1) - max(b[1], 0)
+                on = b[2] > 0 and b[0] < 1 and b[3] > 0 and b[1] < 1 and _seen(scene, cam, tuple(prefixes))
+                best = max(best, h if on else 0)
+                ok += on and h >= min_h
+        if ok < min_frac * n:
+            bad += 1
+            fail("show", f'"{words}" (f{f0}-f{f1}): {prefixes[0]} is big enough on screen in only {ok}/{n} '
+                         f"samples (largest {best:.1%} of the frame height, need {min_h:.0%}; C27)")
+    print(f"show: {len(shows)} named things, {bad} not shown")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene")
     ap.add_argument("--audio")
     ap.add_argument("--frames")
     ap.add_argument("--zframes", default="")
-    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins,hook")
+    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins,hook,center,show")
     a = ap.parse_args()
     skip = set(a.skip.split(","))
     if a.scene:
@@ -772,6 +866,10 @@ def main():
             check_particles(mod, mod.QA_PARTICLES)
         if "hook" not in skip:
             check_hook(mod)
+        if "center" not in skip and hasattr(mod, "QA_SUBJECTS"):
+            check_center(mod, mod.QA_SUBJECTS)
+        if "show" not in skip and hasattr(mod, "QA_SHOW"):
+            check_show(mod, mod.QA_SHOW)
         if "twins" not in skip and hasattr(mod, "QA_TWINS"):
             check_twins(mod, mod.QA_TWINS)
     if a.audio:

@@ -77,6 +77,12 @@ QA_SOLIDS = ("Shaft", "Plateau", "Floor", "Rock")
 QA_AMBIENT = ("Rise",)                          # looping bubbles up the shaft
 PEB_X, PEB_Y = -1.0, 0.2                        # where the timer pebble sinks and lands
 HOOK1 = 28                                      # C24: the fast zoom-in hook lands at 0.9 s
+# C25: the subject of each beat (it must sit in the middle of the frame)
+QA_SUBJECTS = [(HOOK1, B_PRESS, ("WaterSurface", "Water")), (PEB_IN, B_DIVE, ("SinkPebble", "PlopRing")), (B_DIVE + 4, B_PRESS, ("Stir",)),
+               (B_PRESS, B_DARK, ("Balloon",)), (B_TEMP, B_PEB - 8, ("Thermo",)), (B_PEB + 10, B_THREAT, ("SinkPebble",)),
+               (B_THREAT + 22, B_TEST, ("Lens",))]
+# C27: what the narration names is on screen while it is said (words, f0, f1, objects, min height of the frame)
+QA_SHOW = [("two grown adults", T(19.3), T(21.2), ("Fig",), 0.08), ("fish live near the very bottom", T(26.4), T(28.6), ("Sculpin",), 0.06)]
 rnd = random.Random(27)
 
 # ---- set dimensions (model metres). Cut plane y = 0; the camera stays at y < 0.
@@ -826,7 +832,7 @@ class Scene:
         global DEPTH_MAP
         zt = {f: self.dive_state(f)[1].z for f in range(DIVE0, DIVE1 + 1)}
         keys = [(0.0, 0.0), (zt[B_PRESS + 30], 10.0), (zt[B_DARK + 30], 200.0), (zt[DIVE1 - 40], 500.0),
-                (FLOOR_Z, 1609.0)]
+                (FLOOR_Z + 0.55, 1609.0)]                           # the camera's floor target reads the full mile
         DEPTH_MAP = keys
 
     # ---- camera: frame 1 = frame 870 (loop). One spiral dive (DIVE0 -> DIVE1), a resting drift on the floor,
