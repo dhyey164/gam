@@ -77,6 +77,11 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
   corner-on): the place as a little plateau on a frozen sea, wind gusts sweeping across, then a mild orbit and
   a dolly-zoom dive into the X-ray reveal. The ending pulls back out to the same pose (loop).
   No handheld camera wiggle and no snap lens changes (review rmxjbwqhk, C15).
+- **Every video has a goal and a payoff** (owner, #27 blockout v2 review). The hook states one clear question or
+  mission the viewer wants answered within the first 3 s ("let's drop a pebble down a mile-deep pond and see what's
+  waiting at the bottom"). Every fact after it is a step toward that goal (a counter, a journey, a race), and the ending
+  answers it with a satisfying reveal plus a twist that makes it matter (it's real, it's here, it's you), then loops.
+  A list of facts about a thing is not a story; reject a script that has no question and no answer.
 - **Loop:** the last frame matches the first (same camera, lens, state), so the video loops seamlessly.
 - **Exaggerate the payoffs:** squash and stretch on reveals (a lamp igniting overshoots), shockwave rings, heat
   lines, glows. Show abstract facts as cute graphics (heat = wavy red noodles bouncing off a wall; a snowflake
