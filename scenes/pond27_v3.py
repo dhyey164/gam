@@ -5,6 +5,10 @@ deep, and the camera rides the pebble all the way down (GOAL bar on the right, c
 to meet what lives at the bottom: a Baikal sculpin, in a hero close-up. Twist: it's real (Lake Baikal, the deepest
 lake on Earth). The hand comes back with another pebble (loop).
 
+Camera re-cut (v4, C28, the owner's reference shorts): close and centred on each subject, a fast eased re-frame
+on every phrase that hands the camera from the pebble to the balloon, thermometer, clock, fingertip and sculpin,
+a slow drift between, riding the sinking pebble so the strata stream past.
+
 Review rmxmrythn fixes: every beat keeps its one subject centre frame (C25, mostly the pebble); the seal and the
 oilfish are cut, the hero koi no longer dives or leaps (C26); the two adults stand big and unblocked on a
 full-frame fingertip, the named sculpin gets a 4 s close-up with a hand outline for scale (C27). The set uses
@@ -12,9 +16,9 @@ the Modeller's library (StrataKit shaft, PlateauBase skirt, KoiSetPolish rim/fal
 
     .venv/bin/python scenes/pond27_v3.py --stills 1,28,123,207,297,430,520,640,760,860 --scale 50 --out out/pond27/v3_stills
     .venv/bin/python scenes/pond27_v3.py --meta out/pond27/meta_v3.json
-    .venv/bin/python scenes/pond27_v3.py --scale 50 --out out/pond27/block50_v3
+    .venv/bin/python scenes/pond27_v3.py --scale 50 --out out/pond27/block50_v4
 
-Locally (Blender 5.2):  blender -b -P scenes/pond27_v3.py -- --scale 50 --out out/pond27/block50_v3
+Locally (Blender 5.2):  blender -b -P scenes/pond27_v3.py -- --scale 50 --out out/pond27/block50_v4
 
 Every animated element and what it means (C6):
   hand          your hand holds a pebble over the pond, opens and drops it (and is back with another at the end)
@@ -87,9 +91,14 @@ FL = GZ + 0.07                                   # the pebble's resting height o
 NAIL = Vector((0.0, 0.2, GZ + 0.41))        # top of the fingernail
 SCULPIN = Vector((0.62, 0.78, GZ + 0.01))
 # C25: the subject of each beat sits centre frame
-QA_SUBJECTS = [(HOOK1, PEB_IN, ("HandPebble", "SinkPebble")), (PEB_IN + 4, B_NAIL - 10, ("SinkPebble",)),
-               (B_NAIL + 14, B_NAIL1, ("FingerNail", "Fig")), (B_FISH + 34, B_REAL, ("Sculpin",)),
+QA_SUBJECTS = [(HOOK1, PEB_IN, ("SinkPebble", "HandPalm", "HandFinger")),
+               (PEB_IN + 14, CK500 - 10, ("SinkPebble", "Balloon")), (CK500 - 2, 350, ("SinkPebble", "Thermo")),
+               (358, B_HALF - 12, ("SinkPebble", "Balloon")),
+               (B_HALF + 6, T(14.4) - 12, ("SinkPebble", "ClockFace")), (T(14.4), T(15.85) - 12, ("SinkPebble", "Puff")),
+               (B_NAIL + 14, B_NAIL1, ("FingerNail", "Fig")), (B_FISH + 10, B_REAL, ("Sculpin",)),
                (F_BAIKAL - 20, B_LOOP, ("Baikal",))]
+# C28: the camera rides the sinking pebble (follow shot): camfeel measures its moves relative to the pebble
+QA_CAM_FOLLOW = [(PEB_IN + 34, PEB_LAND, "SinkPebble")]
 # C27: what the narration names is on screen, big and unblocked, while it is said
 QA_SHOW = [("two adults standing on every fingernail", T(16.9), T(18.69), ("Fig",), 0.08),
            ("a Baikal sculpin, smaller than your hand", F_NAME, F_END, ("Sculpin",), 0.06),
@@ -261,8 +270,7 @@ class Scene(v1.Scene):
             if f <= PEB_IN:
                 u = max(0.0, (f - PEB_DROP) / (PEB_IN - PEB_DROP))
                 return hold.lerp(Vector((PEB_X, PEB_Y, WATER_Z)), u * u)
-            return self.dive_state(min(max(f, DIVE0), DIVE1))[1] if f > DIVE0 else \
-                Vector((PEB_X, PEB_Y, WATER_Z + (self.dive_state(DIVE0)[1].z - WATER_Z) * smooth01((f - PEB_IN) / (DIVE0 - PEB_IN))))
+            return self.peb_pos(f)
         bake(o, pos, PEB_DROP, PEB_LAND, 1, rot=lambda f: (0.02 * max(0, f - PEB_DROP), 0.013 * max(0, f - PEB_DROP), 0.0))
         kscale(o, 1, HIDE, "CONSTANT")
         kscale(o, PEB_DROP, 1.0, "CONSTANT")
@@ -312,14 +320,14 @@ class Scene(v1.Scene):
             key(bal, "scale", f, (s, s, s))
         EVENTS.append((CK10 + 4, "pop"))
         # the water squeezing in: two little arrows press on the balloon from both sides each time it gets deeper
-        for j, fp in enumerate((T(5.0), T(7.9), T(12.0))):
+        for j, fp in enumerate((T(2.6), T(5.0), T(7.9), T(12.0))):
             for sd in (-1, 1):
                 a = empty(f"PressBal{j}{sd}")                 # not parented: it starts moving at fp (C14)
                 box(f"PressBalShaft{j}{sd}", 0.0, 0.1, -0.008, 0.008, -0.008, 0.008, "bezel", a)
                 mesh_obj(f"PressBalHead{j}{sd}", [(0.0, 0, 0.035), (0.0, 0, -0.035), (-0.05, 0, 0.0)], [(0, 1, 2)], "bezel", a)
                 a.rotation_euler = (0, 0, 0 if sd > 0 else math.pi)
                 def xs(f, fp=fp):
-                    return 0.42 - 0.2 * smooth01((f - fp - 2) / 16)
+                    return 0.3 - 0.12 * smooth01((f - fp - 2) / 16)
 
                 bake(a, lambda f, sd=sd, xs=xs: P[f] + Vector((0.2 + sd * xs(f), -0.02, 0.24)), fp, fp + 20, 1,
                      scl=lambda f, fp=fp: max(1e-4, min(1.0, (f - fp) / 4, (fp + 20 - f) / 4)))
@@ -432,6 +440,7 @@ class Scene(v1.Scene):
         uv_sphere("FingerNail", 0.15, "nail", parent=root, center=(0.2, 0, 0.17), sx=1.15, sz=0.18)
         out_ = tip + ax * 1.6
         f_in0, f_in1, f_out0, f_out1 = B_NAIL - 12, B_NAIL + 8, B_FISH - 8, B_FISH + 12
+
 
         def pos(f):
             if f <= f_in1:
@@ -582,62 +591,157 @@ class Scene(v1.Scene):
         zt = {f: self.dive_state(f)[1].z for f in range(DIVE0, DIVE1 + 1)}
         v1.DEPTH_MAP = [(WATER_Z, 0.0), (zt[CK10], 10.0), (zt[CK200], 200.0), (zt[CK500], 500.0), (FL, 1609.0)]
 
-    # ---- camera
-    def poses(self):
-        p0 = (Vector((PEB_X + 1.9, PEB_Y - 5.2, 2.6)), Vector((PEB_X, PEB_Y, 0.4)), 40.0)   # the pond and the hand
-        floor = (Vector((PEB_X + 0.4, PEB_Y - 1.6, FL + 0.55)), Vector((PEB_X, PEB_Y, FL)), 32.0)
-        nail = (NAIL + Vector((0.55, -1.75, 0.75)), NAIL + Vector((0, 0, 0.12)), 32.0)
-        nail2 = (NAIL + Vector((0.35, -1.65, 0.65)), NAIL + Vector((0, 0, 0.12)), 32.0)
-        head = SCULPIN + Vector((-0.08, -0.04, 0.08))
-        hero = (head + Vector((0.12, -1.2, 0.28)), head, 38.0)
-        hero2 = (head + Vector((-0.06, -1.05, 0.22)), head + Vector((0, 0.06, 0.02)), 38.0)
-        wide = (Vector((7.0, -44.0, -19.0)), Vector((6.0, 1.0, -20.5)), 26.0)
-        wide2 = (Vector((6.4, -43.0, -18.0)), Vector((6.0, 1.0, -20.0)), 26.0)
-        return p0, floor, nail, nail2, hero, hero2, wide, wide2
+    # ---- the pebble's path: plops in fast, slows to a steady sink (the walls stream past), soft landing
+    def peb_pos(self, f):
+        hold = Vector((PEB_X, PEB_Y, 0.86))
+        if f <= PEB_IN:
+            u = max(0.0, (f - PEB_DROP) / (PEB_IN - PEB_DROP))
+            return hold.lerp(Vector((PEB_X, PEB_Y, WATER_Z)), u * u)
+        if not hasattr(self, "_pebz"):
+            v = [(1.0 + 1.6 * math.exp(-(g - PEB_IN) / 5.0)) * smooth01((PEB_LAND - g) / 18.0)
+                 for g in range(PEB_IN, PEB_LAND + 1)]
+            c, z = 0.0, [0.0]
+            for x in v[:-1]:
+                c += x
+                z.append(c)
+            self._pebz = [WATER_Z - (WATER_Z - FL) * x / c for x in z]
+        return Vector((PEB_X, PEB_Y, self._pebz[min(f, PEB_LAND) - PEB_IN]))
 
     def dive_state(self, f):
-        """ONE eased spiral from the pond down to the landed pebble, centred on the pebble all the way"""
-        p0, B = self.poses()[:2]
-        A = p0
-        u = (f - DIVE0) / (DIVE1 - DIVE0)
-        s = smooth01(u)
-        sd = 1 - (1 - s) ** 2.2
-        sz = s ** 1.35
-        oa, ob = A[0] - A[1], B[0] - B[1]
-        aa, ab = math.atan2(oa.x, -oa.y), math.atan2(ob.x, -ob.y)
-        ea, eb = math.asin(oa.z / oa.length), math.asin(ob.z / ob.length)
-        az = aa + (ab - aa) * s
-        el = ea + (eb - ea) * sd
-        d = math.exp(math.log(oa.length) + (math.log(ob.length) - math.log(oa.length)) * sd)
-        tz = A[1].z + (B[1].z - A[1].z) * sz
-        tgt = Vector((PEB_X, PEB_Y, tz))
+        """the pebble (the dive's subject) at frame f: checkpoints, depth chips and the GOAL bar read it"""
+        return None, self.peb_pos(f), None
+
+    # ---- camera (C28, from the owner's reference shorts): the subject big and centred, a new framing on every
+    # phrase. Each re-frame is ONE eased move (~20 frames, dolly + orbit + lens together, C16) that carries the
+    # camera from one subject to the next (the pebble hands the camera to the balloon, the thermometer, the clock,
+    # the fingertip, the sculpin). Between re-frames the camera never stops: it keeps drifting the way the last
+    # move went (slow orbit + push-in), while riding the sinking pebble so the strata stream past.
+    # A framing: (anchor, target offset, azimuth deg (0 = from the front, +x = to the right), elevation deg,
+    # distance, lens, drift deg/s, push-in per s)
+    def framings(self):
+        P, W, S = "peb", None, "SculpinRoot"
+        nail = NAIL + Vector((0, 0, 0.14))
+        bk = Vector((2.7, 0.0, -20.5))           # on the column face, so Baikal sits right of centre
+        return [
+            (HOOK1, 0, (W, Vector((PEB_X, PEB_Y, 0.3)), 18, 26, 2.7, 30, -3, 0.03)),        # pond + hand (hook lands)
+            (PEB_IN + 10, 22, (P, Vector((0.04, 0, 0.1)), -22, 14, 0.78, 24, -4, 0.02)),          # follow it under: "a mile down"
+            (78, 20, (P, Vector((0.06, 0, 0.16)), 14, -16, 0.72, 22, 4, 0.02)),            # low, looking up as it sinks
+            (CK10 - 14, 20, (P, Vector((0.02, 0, 0.0)), -6, 24, 0.95, 24, -4, 0.02)),      # "Ten meters": crossing the line
+            (138, 18, (P, Vector((0.16, -0.02, 0.2)), 18, 6, 0.66, 24, 3, 0.03)),          # balloon squeezed: pressure x2
+            (CK200 - 16, 22, (P, Vector((0.0, 0, 0.3)), -16, -26, 1.1, 22, -3, 0.02)),     # "Two hundred": look up, light going
+            (228, 18, (P, Vector((0.14, -0.02, 0.16)), 20, 10, 0.66, 24, 3, 0.03)),        # "sunlight is gone": balloon close
+            (CK500 - 18, 22, (P, Vector((-0.2, -0.03, 0.08)), -26, 6, 1.25, 26, -3, 0.02)),  # "Five hundred": thermometer
+            (CK500 + 22, 18, (P, Vector((-0.34, -0.05, -0.08)), -14, 2, 0.8, 26, 3, 0.03)),  # "four degrees": column locks
+            (352, 20, (P, Vector((0.12, -0.02, 0.14)), 16, 14, 0.66, 24, 3, 0.03)),        # "all year": balloon, smaller
+            (B_HALF - 14, 22, (P, Vector((0.2, -0.05, 0.12)), 24, 8, 0.92, 26, 3, 0.02)),   # "Half an hour later": clock
+            (PEB_LAND - 18, 20, (P, Vector((0.02, 0, 0.1)), -8, 14, 0.9, 24, -4, 0.03)),   # "it lands": low on the silt
+            (B_NAIL - 8, 24, (W, nail, 16, 22, 1.45, 28, 3, 0.02)),                       # "Down here": the fingertip
+            (T(16.3), 20, (W, nail + Vector((0, 0, 0.02)), 4, 16, 1.02, 28, -3, 0.03)),  # "two adults standing"
+            (T(17.2), 20, (W, nail + Vector((0, 0.02, 0.0)), -12, 28, 0.96, 28, -3, 0.03)),  # "every fingernail"
+            (B_FISH - 14, 24, (S, Vector((-0.06, -0.04, 0.07)), -12, 30, 1.5, 40, -3, 0.02)),                     # "something turns to look"
+            (F_NAME - 10, 20, (S, Vector((-0.04, -0.04, 0.07)), 6, 12, 1.35, 46, 3, 0.03)),  # "a Baikal sculpin": hero
+            (F_HAND - 16, 20, (S, Vector((-0.1, 0.06, 0.15)), -8, 24, 1.6, 38, -3, 0.02)),  # "smaller than your hand"
+            (B_REAL - 8, 40, (W, bk, -14, 22, 44.0, 26, -2, 0.01)),                          # "It's real": pull out to Baikal
+            (F_DEEP - 14, 20, (W, bk + Vector((0.2, 0, -4.0)), -18, 18, 36.0, 26, -1, 0.01)),  # "deepest lake on Earth"
+        ]
+
+    def _resolve(self, fr, f, t0):
+        anchor, off, az, el, d, lens, daz, push = fr
+        if anchor == "peb":
+            base = self.peb_pos(f)
+        elif anchor:
+            base = self._track(anchor)[f]
+        else:
+            base = Vector((0, 0, 0))
+        k = max(0.0, (f - t0) / FPS)
+        return [base + off, math.radians(az + daz * k), math.radians(el), math.log(d) - push * k, math.log(lens)]
+
+    def _track(self, name):
+        """an object's world position every frame (the camera's anchor when it follows that object)"""
+        self.__dict__.setdefault("_tracks", {})
+        if name not in self._tracks:
+            scene, ob = bpy.context.scene, bpy.data.objects[name]
+            tr = {}
+            for f in range(HOOK1, RISE0 + 1):
+                scene.frame_set(f)
+                tr[f] = ob.matrix_world.translation.copy()
+            # the camera follows lazily (Gaussian, 8 frames): a hop or a scoot moves the subject in the frame, it
+            # doesn't shake the camera
+            sig, R = 8.0, 24
+            sm = {}
+            for f in tr:
+                acc, tw = Vector((0, 0, 0)), 0.0
+                for k in range(-R, R + 1):
+                    wk = math.exp(-0.5 * (k / sig) ** 2)
+                    acc += tr[min(RISE0, max(HOOK1, f + k))] * wk
+                    tw += wk
+                sm[f] = acc / tw
+            self._tracks[name] = sm
+        return self._tracks[name]
+
+    def _camtab(self):
+        if hasattr(self, "_cam"):
+            return self._cam
+        F0 = self.framings()
+        # a re-frame that turns the view further takes longer (turn acceleration stays under camfeel's 0.6 deg/f2:
+        # a smootherstep over n frames turning D degrees peaks at 5.8 D / n^2), centred on its beat
+        F = [F0[0]]
+        for (t0, n, fr), (_, _, pv) in zip(F0[1:], F0):
+            a, b = self._pose(self._resolve(pv, t0, t0)), self._pose(self._resolve(fr, t0, t0))
+            da, db = (a[1] - a[0]).normalized(), (b[1] - b[0]).normalized()
+            deg = math.degrees(math.acos(max(-1.0, min(1.0, da.dot(db)))))
+            ne = max(n, math.ceil(4.0 * math.sqrt(deg)))
+            F.append((t0 - (ne - n) // 2, ne, fr))
+        rows = {}
+        for f in range(HOOK1, RISE0 + 1):
+            st = None
+            for i, (t0, n, fr) in enumerate(F):
+                if f < t0:
+                    break
+                cur = self._resolve(fr, f, t0)
+                if st is None or n == 0:
+                    st = cur
+                else:
+                    u = smooth01((f - t0) / n)
+                    st = [st[0].lerp(cur[0], u)] + [a + (b - a) * u for a, b in zip(st[1:], cur[1:])]
+            rows[f] = st
+        # light Gaussian pass (C16) so no move starts or stops hard; the hook and the rise stay exact
+        sig, R = 2.0, 6
+        w = [math.exp(-0.5 * (k / sig) ** 2) for k in range(-R, R + 1)]
+        sm = {}
+        for f in range(HOOK1, RISE0 + 1):
+            acc, tw = [Vector((0, 0, 0)), 0.0, 0.0, 0.0, 0.0], 0.0
+            for k, wk in zip(range(-R, R + 1), w):
+                g = min(RISE0, max(HOOK1, f + k))
+                r = rows[g]
+                acc[0] = acc[0] + r[0] * wk
+                for j in range(1, 5):
+                    acc[j] += r[j] * wk
+                tw += wk
+            sm[f] = [acc[0] / tw] + [x / tw for x in acc[1:]]
+        sm[HOOK1], sm[RISE0] = rows[HOOK1], rows[RISE0]
+        for f in list(sm):                                    # ease into the exact ends (frame 1 / last frame match)
+            for e, g in ((HOOK1, f - HOOK1), (RISE0, RISE0 - f)):
+                if 0 < g < R:
+                    u = smooth01(g / R)
+                    sm[f] = [rows[f][0].lerp(sm[f][0], u)] + [a + (b - a) * u for a, b in zip(rows[f][1:], sm[f][1:])]
+        self._cam = {f: self._pose(r) for f, r in sm.items()}
+        return self._cam
+
+    @staticmethod
+    def _pose(r):
+        tgt, az, el, ld, ll = r
+        d = math.exp(ld)
         pos = tgt + d * Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
-        return pos, tgt, math.exp(math.log(A[2]) + (math.log(B[2]) - math.log(A[2])) * sd)
+        return pos, tgt, math.exp(ll)
 
     def cam_state(self, f):
-        p0, floor, nail, nail2, hero, hero2, wide, wide2 = self.poses()
-        sp = self.spiral
+        tab = self._camtab()
         if f <= HOOK1:
-            return sp(self.full(), p0, (f - 1) / (HOOK1 - 1))
-        if f <= DIVE0:
-            return p0
-        if f <= DIVE1:
-            return self.dive_state(f)
-        if f <= PEB_LAND + 10:
-            return floor
-        if f <= B_NAIL + 14:
-            return sp(floor, nail, (f - PEB_LAND - 10) / (B_NAIL + 14 - PEB_LAND - 10))
-        if f <= B_FISH - 6:
-            return sp(nail, nail2, (f - B_NAIL - 14) / (B_FISH - 6 - B_NAIL - 14))
-        if f <= B_FISH + 34:
-            return sp(nail2, hero, (f - B_FISH + 6) / 40)
-        if f <= B_REAL:
-            return sp(hero, hero2, (f - B_FISH - 34) / (B_REAL - B_FISH - 34))
-        if f <= F_BAIKAL - 4:
-            return sp(hero2, wide, (f - B_REAL) / (F_BAIKAL - 4 - B_REAL))
+            return self.spiral(self.full(), tab[HOOK1], (f - 1) / (HOOK1 - 1))
         if f <= RISE0:
-            return sp(wide, wide2, (f - F_BAIKAL + 4) / (RISE0 - F_BAIKAL + 4))
-        return sp(wide2, self.full(), (f - RISE0) / (FRAMES - RISE0))
+            return tab[f]
+        return self.spiral(tab[RISE0], self.full(), (f - RISE0) / (FRAMES - RISE0))
 
     def camera(self):
         super().camera()
@@ -676,7 +780,7 @@ class Scene(v1.Scene):
             if f < PEB_IN:
                 u = 0.0
             elif f <= PEB_LAND:
-                m = self.metres(self.cam_state(f)[1].z if f > DIVE0 else WATER_Z)
+                m = self.metres(self.peb_pos(f).z)
                 u = math.sqrt(max(0.0, m) / 1609.0)
             elif f <= B_LOOP + 12:
                 u = 1.0
@@ -698,7 +802,7 @@ class Scene(v1.Scene):
         for f in range(1, FRAMES + 1):
             if f < DIVE0 + 6 or f > PEB_LAND + 60:
                 continue
-            m = 1609 if f >= PEB_LAND else self.metres(self.cam_state(f)[1].z)
+            m = 1609 if f >= PEB_LAND else self.metres(self.peb_pos(f).z)
             m = int(round(m / (1 if m < 20 else 10))) * (1 if m < 20 else 10)
             out.append([f, f, f"−{m:,} m" if m else "0 m", DIVE0 + 6])
         return out

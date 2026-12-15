@@ -381,6 +381,15 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
         while hit and hob.get("qa_ghost"):               # glows/halos are not what the camera looks at
             hit, loc, _n, _i, hob = scene.ray_cast(dg, loc + fwd * 1e-3, fwd, distance=2000)[:5]
         R.append(max(0.05, (loc - M.translation).length) if hit else None)
+    # C28: a shot that rides a moving subject (the camera locked on a sinking pebble, the refs' coin flight) reads
+    # as a camera at rest: the scene lists those spans in QA_CAM_FOLLOW = [(f0, f1, object name)] and the bump
+    # test measures the camera's motion relative to that object there (the strata streaming past is not a surge)
+    follow = {}
+    for f0, f1, name in getattr(mod, "QA_CAM_FOLLOW", []):
+        ob = bpy.data.objects[name]
+        for f in range(max(1, f0 - 1), min(mod.FRAMES, f1) + 1):
+            scene.frame_set(f)
+            follow[f] = ob.matrix_world.translation.copy()
     probs = []
 
     def reversals(series, hyst, unit, lim, label):
@@ -399,6 +408,11 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
             run = []
             for a, b in zip(turns, turns[1:]):
                 small = abs(b[1] - a[1]) * unit < lim and b[0] - a[0] < 120
+                if label == "position":
+                    # C28: close to the subject a 10 cm orbit is a deliberate move, not a float: an excursion is
+                    # only small if it is also small as seen from what the camera looks at (< 2 deg, as for aim)
+                    rr = [r for r in R[a[0] - 1:b[0]] if r] or [10.0]
+                    small = small and abs(b[1] - a[1]) / min(rr) < math.radians(wiggle_deg)
                 run = run + [b] if small else []
                 if len(run) >= wiggle_n:
                     axis = (("heading", "pitch", "-") if label == "aim" else ("x", "y", "z"))[ax]
@@ -432,7 +446,10 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
     # surge clearly faster than the dip), or a sudden change in turn rate, reads as a bumpy, shaky camera.
     m = [0.0]
     for i in range(1, len(P)):
-        rel = (P[i] - P[i - 1]).length / (R[i] or 10.0)
+        dp = P[i] - P[i - 1]
+        if i + 1 in follow and i in follow:
+            dp = dp - (follow[i + 1] - follow[i])
+        rel = dp.length / (R[i] or 10.0)
         turn = math.radians(abs(D[i][0] - D[i - 1][0]) * math.cos(math.radians(D[i][1])) + abs(D[i][1] - D[i - 1][1]))
         m.append(rel + turn + abs(math.log(L[i] / L[i - 1])))
     sm = [sum(m[max(0, i - 2):i + 3]) / len(m[max(0, i - 2):i + 3]) for i in range(len(m))]   # 5-frame smoothing
@@ -454,6 +471,111 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
     for _, msg in sorted(probs):
         fail("camfeel", msg)
     print(f"camfeel: {len(probs)} problems (wiggle: >= {wiggle_n} small reversals; zoom: > {zoom_rate}/frame)")
+
+
+# ------------------------------------------------------------------ camera life (C28, owner refs: coin toss, glove)
+def check_camlife(mod, subjects, still=0.002, max_still=36, still_share=0.25, reframe=0.012, max_gap=60,
+                  min_h=0.15, min_frac=0.7):
+    """C28: the camera is never stiff. Measured on the owner's reference shorts (optical flow): the camera is
+    still in only 11-19% of frames (never > ~1 s), re-frames 1.5-1.8 times a second with fast eased moves, and
+    the subject fills 40-70% of the frame. Checks, per frame:
+      still   camera motion (|dpos| / distance to what it looks at + turn + |dlog lens|) plus framing motion is
+              under `still` for more than `max_still` frames in a row, or in more than `still_share` of frames;
+      reframe inside each QA_SUBJECTS beat, the framing of the subject (its direction and log distance from the
+              camera, the lens, its spot on screen) must make a fast move (5-frame peak >= `reframe`/frame) at
+              least every `max_gap` frames. A camera that rides the subject at a fixed framing is not a re-frame;
+      size    the beat's subject fills >= `min_h` of the frame height in `min_frac` of its frames.
+    A scene lists art-directed rests (a payoff the camera holds on) in QA_CAM_REST = [(f0, f1)]."""
+    import bpy
+    from mathutils import Vector
+    scene = bpy.context.scene
+    cam = scene.camera
+    rest = getattr(mod, "QA_CAM_REST", [])
+    beat = {}
+    for f0, f1, prefixes in subjects:
+        for f in range(f0, f1 + 1):
+            beat[f] = tuple(prefixes)
+    P, D, L, R, F, H = [], [], [], [], [], []
+    for f in range(1, mod.FRAMES + 1):
+        scene.frame_set(f)
+        M = cam.matrix_world
+        eye = M.translation.copy()
+        fwd = (M.to_quaternion() @ Vector((0, 0, -1))).normalized()
+        P.append(eye)
+        D.append(fwd)
+        L.append(cam.data.lens)
+        dg = bpy.context.evaluated_depsgraph_get()
+        hit, loc, _n, _i, hob = scene.ray_cast(dg, eye, fwd, distance=2000)[:5]
+        while hit and hob.get("qa_ghost"):
+            hit, loc, _n, _i, hob = scene.ray_cast(dg, loc + fwd * 1e-3, fwd, distance=2000)[:5]
+        R.append(max(0.05, (loc - eye).length) if hit else 10.0)
+        fr = None
+        h = None
+        if f in beat:
+            b = _screen_box(scene, cam, beat[f])
+            pts = [o.matrix_world @ (sum((Vector(c) for c in o.bound_box), Vector()) / 8) for o in bpy.data.objects
+                   if o.type == "MESH" and o.name.startswith(beat[f]) and max(abs(c) for c in o.matrix_world.to_scale()) > 1e-3]
+            if b and pts:
+                ctr = sum(pts, Vector()) / len(pts)
+                v = ctr - eye
+                fr = (beat[f], math.atan2(v.x, v.y), math.asin(max(-1, min(1, v.z / v.length))), math.log(v.length),
+                      math.log(cam.data.lens), (b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+                h = min(b[3], 1) - max(b[1], 0)
+        F.append(fr)
+        H.append(h)
+    n = len(P)
+    cm, fm = [0.0], [0.0]
+    for i in range(1, n):
+        turn = math.acos(max(-1.0, min(1.0, D[i].dot(D[i - 1]))))
+        cm.append((P[i] - P[i - 1]).length / R[i] + turn + abs(math.log(L[i] / L[i - 1])))
+        a, b = F[i - 1], F[i]
+        if a and b and a[0] == b[0]:
+            daz = (b[1] - a[1] + math.pi) % (2 * math.pi) - math.pi
+            fm.append(abs(daz) * math.cos(b[2]) + abs(b[2] - a[2]) + abs(b[3] - a[3]) + abs(b[4] - a[4])
+                      + math.hypot(b[5] - a[5], b[6] - a[6]))
+        else:
+            fm.append(0.0)
+    sm = lambda x: [sum(x[max(0, i - 2):i + 3]) / len(x[max(0, i - 2):i + 3]) for i in range(len(x))]
+    cs, fs = sm(cm), sm(fm)
+    resting = lambda f: any(a <= f <= b for a, b in rest)
+    # still
+    st = [cs[i] + fs[i] < still and not resting(i + 1) for i in range(n)]
+    share = sum(st) / n
+    if share > still_share:
+        fail("camlife", f"the camera is still in {share:.0%} of frames (refs 11-19%; keep <= {still_share:.0%}, C28)")
+    run, i = 0, 0
+    while i < n:
+        if st[i]:
+            j = i
+            while j < n and st[j]:
+                j += 1
+            if j - i > max_still:
+                fail("camlife", f"the camera stands still f{i + 1}-f{j} ({(j - i) / 30:.1f} s; keep <= {max_still / 30:.1f} s, C28)")
+            run = max(run, j - i)
+            i = j
+        else:
+            i += 1
+    # re-frames inside each beat
+    gaps = 0
+    for f0, f1, prefixes in subjects:
+        peaks = [f0] + [i + 1 for i in range(max(1, f0 - 1), min(n - 1, f1)) if fs[i] >= reframe and fs[i] >= fs[i - 1]
+                        and fs[i] > fs[i + 1]] + [f1]
+        for a, b in zip(peaks, peaks[1:]):
+            if b - a > max_gap and not all(resting(f) for f in range(a + 6, b - 6)):
+                gaps += 1
+                fail("camlife", f"{prefixes[0]}: no re-frame f{a}-f{b} ({(b - a) / 30:.1f} s at one framing; a fast eased "
+                                f"move to a new view at least every {max_gap / 30:.1f} s, C28)")
+    # subject size
+    small = 0
+    for f0, f1, prefixes in subjects:
+        hs = [H[f - 1] or 0.0 for f in range(f0, f1 + 1)]
+        ok = sum(h >= min_h for h in hs) / max(1, len(hs))
+        if ok < min_frac:
+            small += 1
+            fail("camlife", f"{prefixes[0]} (f{f0}-f{f1}) fills >= {min_h:.0%} of the frame height in only {ok:.0%} of "
+                            f"frames (median {sorted(hs)[len(hs) // 2]:.1%}); get close, subject big (C28)")
+    print(f"camlife: still {share:.0%} of frames (longest {run} f), {gaps} beat gaps without a re-frame, "
+          f"{small} beats with a small subject")
 
 
 # ------------------------------------------------------------------ dead moments (C14)
@@ -834,7 +956,7 @@ def main():
     ap.add_argument("--audio")
     ap.add_argument("--frames")
     ap.add_argument("--zframes", default="")
-    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins,hook,center,show")
+    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins,hook,center,show,camlife")
     a = ap.parse_args()
     skip = set(a.skip.split(","))
     if a.scene:
@@ -868,6 +990,8 @@ def main():
             check_hook(mod)
         if "center" not in skip and hasattr(mod, "QA_SUBJECTS"):
             check_center(mod, mod.QA_SUBJECTS)
+        if "camlife" not in skip and hasattr(mod, "QA_SUBJECTS"):
+            check_camlife(mod, mod.QA_SUBJECTS)
         if "show" not in skip and hasattr(mod, "QA_SHOW"):
             check_show(mod, mod.QA_SHOW)
         if "twins" not in skip and hasattr(mod, "QA_TWINS"):

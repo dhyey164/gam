@@ -68,6 +68,7 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
 | C25 | **The subject stays in the centre of the frame** (review rmxmrythn: the pond and shaft sat in the left third while the plateau filled the frame). A 9:16 phone frame has no room for off-centre compositions: the thing each beat is about sits in the middle (its screen centre inside the central 56% × 60%), and the camera re-frames to follow it as it moves. | `check_center` (scene `QA_SUBJECTS`: beat range, subject objects) |
 | C26 | **Nothing unexplained draws the eye** (review rmxmrythn: "what is this?" at a grey seal nobody mentions). Every character or prop big enough to notice is named by the narration or labelled in its first second, or it is cut. Background life stays small and dim. | *Manual: for each moving element, name the line or label that explains it* |
 | C27 | **Show what you say, big** (review rmxmrythn: "I don't see any adults here", "which fish?"). When the narration names a concrete thing ("two grown adults", "fish"), it is on screen, unoccluded and recognisable on a phone (≥ 6–8% of the frame height) while the words are spoken. A payoff creature gets a hero close-up, not a speck in a wide shot. | `check_show` (scene `QA_SHOW`: words, frames, objects, min height; ray-checked for occlusion) |
+| C28 | **The camera is never stiff** (owner, after blockout v3: "too stiff and boring"; learned from the owner's reference shorts, a coin toss and a baseball glove, by optical flow). The refs' camera is still in only 11–19% of frames (never over ~1 s), makes a new move 1.5–1.8× a second, and keeps the subject at 40–70% of the frame (v3: 69% still on screen, one framing for 14 s, a pebble at ~5%). So: get close (wide 22–28 mm lens, subject ≥ 15% of the frame height); re-frame on every phrase (≤ 2 s) with ONE fast eased move (~20 frames: orbit + dolly + lens together) that hands the camera from subject to subject (the pebble carries it to the balloon, the thermometer, the clock); between moves keep drifting the way the last move went (slow orbit + push-in); ride a moving subject (a follow shot) so the world streams past; the camera follows subjects lazily (smoothed), so a hop moves the subject, not the camera. Moves that turn further take longer (turn acceleration stays under camfeel's 0.6°/frame²). | `check_camlife` (scene `QA_SUBJECTS`; art-directed rests in `QA_CAM_REST`); follow shots in `QA_CAM_FOLLOW` |
 
 ## Art direction (taste: the defaults for every new video)
 
@@ -80,6 +81,11 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
   corner-on): the place as a little plateau on a frozen sea, wind gusts sweeping across, then a mild orbit and
   a dolly-zoom dive into the X-ray reveal. The ending pulls back out to the same pose (loop).
   No handheld camera wiggle and no snap lens changes (review rmxjbwqhk, C15).
+- **Camera language** (C28, the owner's reference shorts): the subject is big and centred, the camera is always
+  moving, and every phrase gets a new view. Transitions are fast eased moves that land on the next subject in under
+  a second, carried by the thing that moves (the camera rides the falling pebble, then hands off to whatever the
+  line names). Low angles looking up at a sinking object, a push-in on the detail being named (the balloon being
+  squeezed, the thermometer's lock), a pull-out for the twist. Never a long locked-off wide.
 - **Every video has a goal and a payoff** (owner, #27 blockout v2 review). The hook states one clear question or
   mission the viewer wants answered within the first 3 s ("let's drop a pebble down a mile-deep pond and see what's
   waiting at the bottom"). Every fact after it is a step toward that goal (a counter, a journey, a race), and the ending
@@ -153,6 +159,9 @@ in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) li
 - Camera splines use monotone tangents (no overshoot past a waypoint), then a Gaussian smoothing pass; dives and
   pull-outs are `spiral()` segments (C16). Steep top-downs must look toward +y,
   or the bottom rays see the void in front of the cut.
+- camfeel and follow shots (C28): inside a `QA_CAM_FOLLOW` span the bump test measures the camera relative to the
+  followed object, and a position reversal counts as a wiggle only if it is also < 2° as seen from what the camera
+  looks at (at 0.7 m a 10 cm orbit is a real move). Thresholds are unchanged.
 - bpy 5.x lives in `.venv`. EEVEE at 4 samples is about 10 s per frame at 50%.
 - Visibility uses the scale `HIDE = (1e-4,)*3`. `pop()` reads the current scale, so restore it before you re-pop.
 - Set keyframe interpolation per key (headless prefs are ignored).
