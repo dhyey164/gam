@@ -81,7 +81,7 @@ LABELS = []
 QA_ZFRAMES = [1, 30, 150, 300, 441, 520, 640, 760, 860]
 QA_MOVERS = ("PondKoi", "Sculpin", "Balloon", "SinkPebble", "Finger", "Hand")
 QA_SOLIDS = ("StrataKit", "PlateauBase", "KoiSetPolish", "Plateau", "Lily")
-QA_AMBIENT = ("Rise",)
+QA_AMBIENT = ("Rise", "MarineSnow")
 # the pebble passes from the hand to the water at one instant: the held pebble and the falling pebble are the
 # same size at the same spot, so the hand-over is invisible (two objects only because the hand keeps one at the end)
 QA_ALLOW_SNAP = ("HandPebble",)
@@ -104,7 +104,7 @@ QA_SHOW = [("two adults standing on every fingernail", T(16.9), T(18.69), ("Fig"
            ("a Baikal sculpin, smaller than your hand", F_NAME, F_END, ("Sculpin",), 0.06),
            ("Lake Baikal, the deepest lake on Earth", F_BAIKAL, T(27.1), ("Baikal",), 0.3)]
 
-PAL.update({"hand": (0.93, 0.74, 0.62), "clock": (0.97, 0.95, 0.88), "hline": (0.25, 0.85, 1.0)})
+PAL.update({"msnow": (0.62, 0.74, 0.84), "hand": (0.93, 0.74, 0.62), "clock": (0.97, 0.95, 0.88), "hline": (0.25, 0.85, 1.0)})
 
 
 def append_collection(name):
@@ -591,6 +591,26 @@ class Scene(v1.Scene):
         zt = {f: self.dive_state(f)[1].z for f in range(DIVE0, DIVE1 + 1)}
         v1.DEPTH_MAP = [(WATER_Z, 0.0), (zt[CK10], 10.0), (zt[CK200], 200.0), (zt[CK500], 500.0), (FL, 1609.0)]
 
+    # ---- marine snow: tiny pale flecks hanging in the deep water (real: sinking bits of dead plankton). They stay
+    # put while the camera rides the pebble down, so the descent reads as fast (C28); small and dim (C26)
+    def marine_snow(self):
+        rs = __import__("random").Random(27)
+        verts, faces = [], []
+        oct_ = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+        tris = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)]
+        z0, z1 = WATER_Z - 0.5, FL + 0.3
+        n = int((z0 - z1) * 14)
+        for _ in range(n):
+            a, r = rs.uniform(0.1, math.pi - 0.1), (POND_R - 0.25) * math.sqrt(rs.random())
+            c = Vector((r * math.cos(a), max(0.06, r * math.sin(a)), rs.uniform(z1, z0)))
+            sz = 0.006 + 0.014 * rs.random() ** 3
+            k = len(verts)
+            sx, sy = rs.uniform(0.6, 1.4), rs.uniform(0.6, 1.4)
+            verts += [c + Vector((v[0] * sz * sx, v[1] * sz * sy, v[2] * sz)) for v in oct_]
+            faces += [tuple(k + i for i in t) for t in tris]
+        o = mesh_obj("MarineSnow", verts, faces, "msnow")
+        o["qa_ghost"] = True                                         # specks: QA rays pass through
+
     # ---- the pebble's path: plops in fast, slows to a steady sink (the walls stream past), soft landing
     def peb_pos(self, f):
         hold = Vector((PEB_X, PEB_Y, 0.86))
@@ -623,24 +643,24 @@ class Scene(v1.Scene):
         nail = NAIL + Vector((0, 0, 0.14))
         bk = Vector((2.7, 0.0, -20.5))           # on the column face, so Baikal sits right of centre
         return [
-            (HOOK1, 0, (W, Vector((PEB_X, PEB_Y, 0.3)), 18, 26, 2.7, 30, -3, 0.03)),        # pond + hand (hook lands)
-            (PEB_IN + 10, 22, (P, Vector((0.04, 0, 0.1)), -22, 14, 0.78, 24, -4, 0.02)),          # follow it under: "a mile down"
-            (78, 20, (P, Vector((0.06, 0, 0.16)), 14, -16, 0.72, 22, 4, 0.02)),            # low, looking up as it sinks
-            (CK10 - 14, 20, (P, Vector((0.02, 0, 0.0)), -6, 24, 0.95, 24, -4, 0.02)),      # "Ten meters": crossing the line
-            (138, 18, (P, Vector((0.16, -0.02, 0.2)), 18, 6, 0.66, 24, 3, 0.03)),          # balloon squeezed: pressure x2
-            (CK200 - 16, 22, (P, Vector((0.0, 0, 0.3)), -16, -26, 1.1, 22, -3, 0.02)),     # "Two hundred": look up, light going
-            (228, 18, (P, Vector((0.14, -0.02, 0.16)), 20, 10, 0.66, 24, 3, 0.03)),        # "sunlight is gone": balloon close
-            (CK500 - 18, 22, (P, Vector((-0.2, -0.03, 0.08)), -26, 6, 1.25, 26, -3, 0.02)),  # "Five hundred": thermometer
-            (CK500 + 22, 18, (P, Vector((-0.34, -0.05, -0.08)), -14, 2, 0.8, 26, 3, 0.03)),  # "four degrees": column locks
-            (352, 20, (P, Vector((0.12, -0.02, 0.14)), 16, 14, 0.66, 24, 3, 0.03)),        # "all year": balloon, smaller
-            (B_HALF - 14, 22, (P, Vector((0.2, -0.05, 0.12)), 24, 8, 0.92, 26, 3, 0.02)),   # "Half an hour later": clock
-            (PEB_LAND - 18, 20, (P, Vector((0.02, 0, 0.1)), -8, 14, 0.9, 24, -4, 0.03)),   # "it lands": low on the silt
-            (B_NAIL - 8, 24, (W, nail, 16, 22, 1.45, 28, 3, 0.02)),                       # "Down here": the fingertip
-            (T(16.3), 20, (W, nail + Vector((0, 0, 0.02)), 4, 16, 1.02, 28, -3, 0.03)),  # "two adults standing"
-            (T(17.2), 20, (W, nail + Vector((0, 0.02, 0.0)), -12, 28, 0.96, 28, -3, 0.03)),  # "every fingernail"
-            (B_FISH - 14, 24, (S, Vector((-0.06, -0.04, 0.07)), -12, 30, 1.5, 40, -3, 0.02)),                     # "something turns to look"
-            (F_NAME - 10, 20, (S, Vector((-0.04, -0.04, 0.07)), 6, 12, 1.35, 46, 3, 0.03)),  # "a Baikal sculpin": hero
-            (F_HAND - 16, 20, (S, Vector((-0.1, 0.06, 0.15)), -8, 24, 1.6, 38, -3, 0.02)),  # "smaller than your hand"
+            (HOOK1, 0, (W, Vector((PEB_X, PEB_Y, 0.3)), 18, 26, 2.7, 30, -6, 0.05)),        # pond + hand (hook lands)
+            (PEB_IN + 10, 22, (P, Vector((0.04, 0, 0.1)), -22, 14, 0.78, 24, -6, 0.04)),          # follow it under: "a mile down"
+            (78, 20, (P, Vector((0.06, 0, 0.16)), 14, -16, 0.72, 22, 6, 0.04)),            # low, looking up as it sinks
+            (CK10 - 14, 20, (P, Vector((0.02, 0, 0.0)), -6, 24, 0.95, 24, -6, 0.04)),      # "Ten meters": crossing the line
+            (138, 18, (P, Vector((0.16, -0.02, 0.2)), 18, 6, 0.66, 24, 6, 0.05)),          # balloon squeezed: pressure x2
+            (CK200 - 16, 22, (P, Vector((0.0, 0, 0.3)), -16, -26, 1.1, 22, -6, 0.04)),     # "Two hundred": look up, light going
+            (228, 18, (P, Vector((0.14, -0.02, 0.16)), 20, 10, 0.66, 24, 6, 0.05)),        # "sunlight is gone": balloon close
+            (CK500 - 18, 22, (P, Vector((-0.2, -0.03, 0.08)), -26, 6, 1.25, 26, -6, 0.04)),  # "Five hundred": thermometer
+            (CK500 + 22, 18, (P, Vector((-0.34, -0.05, -0.08)), -14, 2, 0.8, 26, 6, 0.05)),  # "four degrees": column locks
+            (352, 20, (P, Vector((0.12, -0.02, 0.14)), 16, 14, 0.66, 24, 6, 0.05)),        # "all year": balloon, smaller
+            (B_HALF - 14, 22, (P, Vector((0.2, -0.05, 0.12)), 24, 8, 0.92, 26, 6, 0.04)),   # "Half an hour later": clock
+            (PEB_LAND - 18, 20, (P, Vector((0.02, 0, 0.1)), -8, 14, 0.9, 24, -6, 0.05)),   # "it lands": low on the silt
+            (B_NAIL - 8, 24, (W, nail, 16, 22, 1.45, 28, 6, 0.04)),                       # "Down here": the fingertip
+            (T(16.3), 20, (W, nail + Vector((0, 0, 0.02)), 4, 16, 1.02, 28, -6, 0.05)),  # "two adults standing"
+            (T(17.2), 20, (W, nail + Vector((0, 0.02, 0.0)), -12, 28, 0.96, 28, -6, 0.05)),  # "every fingernail"
+            (B_FISH - 14, 24, (S, Vector((-0.06, -0.04, 0.07)), -12, 30, 1.5, 40, 4, 0.04)),  # "something turns to look"
+            (F_NAME - 10, 20, (S, Vector((-0.04, -0.04, 0.07)), 6, 12, 1.35, 46, 6, 0.05)),  # "a Baikal sculpin": hero
+            (F_HAND - 16, 20, (S, Vector((-0.1, 0.06, 0.15)), -8, 24, 1.6, 38, -6, 0.04)),  # "smaller than your hand"
             (B_REAL - 8, 40, (W, bk, -14, 22, 44.0, 26, -2, 0.01)),                          # "It's real": pull out to Baikal
             (F_DEEP - 14, 20, (W, bk + Vector((0.2, 0, -4.0)), -18, 18, 36.0, 26, -1, 0.01)),  # "deepest lake on Earth"
         ]
@@ -768,6 +788,7 @@ class Scene(v1.Scene):
         self.thermo()
         self.clock()
         self.bubbles()
+        self.marine_snow()
         self.fingertip()
         self.sculpin()
         self.baikal()
