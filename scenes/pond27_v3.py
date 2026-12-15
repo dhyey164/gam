@@ -43,7 +43,7 @@ import sys
 
 import bpy  # noqa: I001
 from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
@@ -746,6 +746,24 @@ class Scene(v1.Scene):
                     u = smooth01(g / R)
                     sm[f] = [rows[f][0].lerp(sm[f][0], u)] + [a + (b - a) * u for a, b in zip(rows[f][1:], sm[f][1:])]
         self._cam = {f: self._pose(r) for f, r in sm.items()}
+        # dutch roll (owner, after blockout v4): the camera banks into each re-frame, like the reference shorts.
+        # Roll follows the orbit speed (lean into the swing), eased, capped at 6 deg, and is back to level by the
+        # time the move settles; none in the hook and the rise.
+        ROLL_K, ROLL_MAX = 1.6, 6.0
+        raw = {}
+        for f in sm:
+            a, b = sm[max(HOOK1, f - 1)][1], sm[min(RISE0, f + 1)][1]
+            v = math.degrees(b - a) / max(1, min(RISE0, f + 1) - max(HOOK1, f - 1))
+            raw[f] = max(-ROLL_MAX, min(ROLL_MAX, -ROLL_K * v))
+        self._roll = {}
+        for f in sm:
+            acc = tw = 0.0
+            for k in range(-9, 10):
+                wk = math.exp(-0.5 * (k / 3.0) ** 2)
+                acc += raw[min(RISE0, max(HOOK1, f + k))] * wk
+                tw += wk
+            edge = smooth01(min(f - HOOK1, RISE0 - f) / 12.0)
+            self._roll[f] = acc / tw * edge
         return self._cam
 
     @staticmethod
@@ -765,6 +783,17 @@ class Scene(v1.Scene):
 
     def camera(self):
         super().camera()
+        cam = self.cam
+        self._camtab()
+        prev = None
+        for f in range(1, FRAMES + 1):                    # re-key the aim with the dutch roll about the view axis
+            pos, tgt, _ = self.cam_state(f)
+            q = (tgt - pos).to_track_quat("-Z", "Y")
+            r = math.radians(self._roll.get(f, 0.0))
+            q = q @ Quaternion((0, 0, 1), r)
+            rot = q.to_euler("XYZ", prev) if prev is not None else q.to_euler("XYZ")
+            prev = rot
+            key(cam, "rotation_euler", f, tuple(rot), "LINEAR")
         EVENTS[:] = [e for e in EVENTS if e != (v1.DIVE0, "whoosh")]
         EVENTS.append((DIVE0, "whoosh"))
         EVENTS.append((B_REAL + 2, "whoosh"))
