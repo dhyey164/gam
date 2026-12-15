@@ -303,21 +303,21 @@ M_SCREEN = emit_mat("Screen", (0.55, 0.7, 1.0), 3.0)
 M_EYE = emit_mat("Eye", (0.85, 0.9, 0.75), 0.6)
 
 # ---------------------------------------------------------------- tunnel
-mesh_obj("Floor", [(-W, -2, 0), (W, -2, 0), (W, L, 0), (-W, L, 0)], [(0, 1, 2, 3)], M_FLOOR)
-mesh_obj("Ceiling", [(-W, -2, H), (-W, L, H), (W, L, H), (W, -2, H)], [(0, 1, 2, 3)], M_CEIL)
+mesh_obj("Floor", [(-W, -6, 0), (W, -6, 0), (W, L, 0), (-W, L, 0)], [(0, 1, 2, 3)], M_FLOOR)
+mesh_obj("Ceiling", [(-W, -6, H), (-W, L, H), (W, L, H), (W, -6, H)], [(0, 1, 2, 3)], M_CEIL)
 for s in (-1, 1):
-    v = [(s * W, -2, 0), (s * W, L, 0), (s * W, L, H), (s * W, -2, H)]
+    v = [(s * W, -6, 0), (s * W, L, 0), (s * W, L, H), (s * W, -6, H)]
     mesh_obj(f"Wall{s}", v, [(0, 1, 2, 3)] if s < 0 else [(3, 2, 1, 0)], M_TILE)
     # kerb / skirting and a hand rail
-    box(f"Kerb{s}", (s * (W - 0.04), L / 2 - 1, 0.06), (0.08, L + 2, 0.12), M_CEIL)
+    box(f"Kerb{s}", (s * (W - 0.04), L / 2 - 3, 0.06), (0.08, L + 6, 0.12), M_CEIL)
     for y in range(0, int(L), 3):
         cyl(f"RailPost{s}{y}", (s * (W - 0.07), y, 0.9), (s * (W - 0.01), y, 0.9), 0.015, M_METAL, 8)
-    cyl(f"Rail{s}", (s * (W - 0.07), -2, 0.9), (s * (W - 0.07), L, 0.9), 0.022, M_RUST, 12)
+    cyl(f"Rail{s}", (s * (W - 0.07), -6, 0.9), (s * (W - 0.07), L, 0.9), 0.022, M_RUST, 12)
 # conduit pipes along the ceiling corner
-cyl("Conduit1", (-W + 0.12, -2, H - 0.1), (-W + 0.12, L, H - 0.1), 0.04, M_RUST, 12)
-cyl("Conduit2", (-W + 0.24, -2, H - 0.08), (-W + 0.24, L, H - 0.08), 0.025, M_METAL, 12)
+cyl("Conduit1", (-W + 0.12, -6, H - 0.1), (-W + 0.12, L, H - 0.1), 0.04, M_RUST, 12)
+cyl("Conduit2", (-W + 0.24, -6, H - 0.08), (-W + 0.24, L, H - 0.08), 0.025, M_METAL, 12)
 # drain channel down the middle
-box("Drain", (0.35, L / 2 - 1, 0.002), (0.07, L + 2, 0.003), M_RUST)
+box("Drain", (0.35, L / 2 - 3, 0.002), (0.07, L + 6, 0.003), M_RUST)
 
 # far end: stairs up into orange street light, rain haze
 box("EndWallL", (-W + 0.35, L, H / 2), (0.7, 0.2, H), M_TILE)
@@ -528,5 +528,6 @@ sc.view_settings.look = "AgX - Medium High Contrast"
 sc.view_settings.exposure = -0.2
 sc.render.image_settings.file_format = "PNG"
 sc.render.filepath = OUT
-bpy.ops.render.render(write_still=True)
-print("wrote", OUT)
+if not globals().get("BUILD_ONLY"):     # scenes/horror_pov.py reuses this set
+    bpy.ops.render.render(write_still=True)
+    print("wrote", OUT)
