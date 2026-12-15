@@ -86,6 +86,7 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
   a second, carried by the thing that moves (the camera rides the falling pebble, then hands off to whatever the
   line names). Low angles looking up at a sinking object, a push-in on the detail being named (the balloon being
   squeezed, the thermometer's lock), a pull-out for the twist. Never a long locked-off wide.
+  Keep the horizon level: no dutch roll on fast moves, even though the references tilt (owner, after blockout v4).
 - **Every video has a goal and a payoff** (owner, #27 blockout v2 review). The hook states one clear question or
   mission the viewer wants answered within the first 3 s ("let's drop a pebble down a mile-deep pond and see what's
   waiting at the bottom"). Every fact after it is a step toward that goal (a counter, a journey, a race), and the ending
