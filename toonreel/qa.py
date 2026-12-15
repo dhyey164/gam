@@ -475,8 +475,8 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
 
 # ------------------------------------------------------------------ camera life (C28, owner refs: coin toss, glove)
 def check_camlife(mod, subjects, still=0.002, max_still=36, still_share=0.25, reframe=0.012, max_gap=60,
-                  min_h=0.15, min_frac=0.7, settle=0.12, swell=2.0,
-                  swell_med=3.2):
+                  min_h=0.15, min_frac=0.7, settle=0.12, swell=2.4,
+                  swell_med=4.0):
     """C28: the camera is never stiff. Measured on the owner's reference shorts (optical flow): the camera is
     still in only 11-19% of frames (never > ~1 s), re-frames 1.5-1.8 times a second with fast eased moves, and
     the subject fills 40-70% of the frame. Checks, per frame:

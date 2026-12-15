@@ -674,8 +674,8 @@ class Scene(v1.Scene):
 
     def _resolve(self, fr, f, t0):
         anchor, off, az, el, d, lens, daz, push = fr
-        if anchor is not None or off.z > -5:              # re-frames travel more than they turn (C28 ease)
-            az, el = 0.55 * az, 10.0 + 0.6 * (el - 10.0)
+        if d < 10:                                        # re-frames travel more than they turn (C28 ease)
+            az, el = 0.2 * az, 12.0 + 0.25 * (el - 12.0)
         if anchor == "peb":
             base = self.peb_pos(f)
         elif anchor:
@@ -685,7 +685,7 @@ class Scene(v1.Scene):
         # after a move lands the camera coasts on in the same direction and slows to a near-stop (an exponential
         # tail, tau 0.9 s), so every move reads as: speed up, travel, slow down, settle (owner: not linear)
         t = max(0.0, (f - t0) / FPS)
-        k = 1.5 * 0.9 * (1.0 - math.exp(-t / 0.9))
+        k = 0.8 * 0.9 * (1.0 - math.exp(-t / 0.9))
         return [base + off, math.radians(az + daz * k), math.radians(el), math.log(d) - push * k, math.log(lens)]
 
     def _track(self, name):
@@ -715,33 +715,38 @@ class Scene(v1.Scene):
         if hasattr(self, "_cam"):
             return self._cam
         F0 = self.framings()
-        # a re-frame that turns the view further takes longer (turn acceleration stays under camfeel's 0.6 deg/f2:
-        # a smootherstep over n frames turning D degrees peaks at 5.8 D / n^2), centred on its beat
-        F = [F0[0]]
+        # Snappy and smooth (owner, blockout v6: "more easing, smooth and snappy"): each re-frame is one ease of an
+        # ease (a slow start, a quick rush, a long soft landing) over ~18-24 frames. It travels (target shift, dolly,
+        # crane) more than it turns: the orbit swings are kept small, so the rush stays under camfeel's 0.6 deg/f2
+        # turn acceleration without stretching the move out.
+        def aim(az, el):
+            a_, e_ = math.radians(az), math.radians(el)
+            return Vector((math.sin(a_) * math.cos(e_), -math.cos(a_) * math.cos(e_), math.sin(e_)))
+        F = [(F0[0][0], 0, 0, 0, F0[0][2])]
         for (t0, n, fr), (_, _, pv) in zip(F0[1:], F0):
-            a, b = self._pose(self._resolve(pv, t0, t0)), self._pose(self._resolve(fr, t0, t0))
-            da, db = (a[1] - a[0]).normalized(), (b[1] - b[0]).normalized()
-            deg = math.degrees(math.acos(max(-1.0, min(1.0, da.dot(db)))))
-            ne = max(n + 4, math.ceil(8.4 * math.sqrt(deg)))
-            ts = t0 - (ne - n) // 2
-            if len(F) > 1:                                # never start before the last move has landed
+            ra, rb = self._resolve(pv, t0, F[-1][0]), self._resolve(fr, t0, t0)   # where the last coast got to
+            deg = math.degrees(aim(math.degrees(ra[1]), math.degrees(ra[2])).angle(aim(math.degrees(rb[1]), math.degrees(rb[2]))))
+            ntr = max(n, 18)
+            ts = t0
+            if len(F) > 1:                                # never start before the last travel has landed
                 ts = max(ts, F[-1][0] + F[-1][1] - 2)
-            F.append((ts, ne, fr))
-        self._moves = [(t0, n) for t0, n, _ in F[1:]]
+            ntr = max(ntr, math.ceil(8.4 * math.sqrt(deg)))      # turn acceleration under 0.6 deg/f2
+            F.append((ts, ntr, ts, ntr, fr))
+        self._moves = [(m[0], m[1]) for m in F[1:]]
         rows = {}
         for f in range(HOOK1, RISE0 + 1):
             st = None
-            for i, (t0, n, fr) in enumerate(F):
-                if f < t0:
+            for ts, ntr, to, nor, fr in F:
+                if f < min(ts, to) and st is not None:
                     break
-                cur = self._resolve(fr, f, t0)
-                if st is None or n == 0:
+                cur = self._resolve(fr, f, ts)
+                if st is None or ntr == 0:
                     st = cur
-                else:
-                    u = ease(f - t0, n)
-                    ul = smooth01((f - t0) / n)                   # the lens eases gently: no snap zoom (C15)
-                    st = [st[0].lerp(cur[0], u)] + [a + (b - a) * u for a, b in zip(st[1:4], cur[1:4])] + \
-                         [st[4] + (cur[4] - st[4]) * ul]
+                    continue
+                u = ease(f - ts, ntr)
+                w = smooth01((f - to) / nor)                      # the lens eases gently (no snap zoom, C15)
+                st = [st[0].lerp(cur[0], u), st[1] + (cur[1] - st[1]) * u, st[2] + (cur[2] - st[2]) * u,
+                      st[3] + (cur[3] - st[3]) * u, st[4] + (cur[4] - st[4]) * w]
             rows[f] = st
         # light Gaussian pass (C16) so no move starts or stops hard; the hook and the rise stay exact
         sig, R = 1.2, 4
@@ -765,13 +770,19 @@ class Scene(v1.Scene):
                     sm[f] = [rows[f][0].lerp(sm[f][0], u)] + [a + (b - a) * u for a, b in zip(rows[f][1:], sm[f][1:])]
         self._cam = {f: self._pose(r) for f, r in sm.items()}
         # dutch roll (owner, after blockout v4): the camera banks into each re-frame, like the reference shorts.
-        # Roll follows the orbit speed (lean into the swing), eased, capped at 6 deg, and is back to level by the
-        # time the move settles; none in the hook and the rise.
+        # Roll follows the camera's sideways speed as seen from its subject (lean into the slide or the swing),
+        # eased, capped at 6 deg, and is back to level by the time the move settles; none in the hook and the rise.
         ROLL_K, ROLL_MAX = 1.6, 6.0
         raw = {}
         for f in sm:
-            a, b = sm[max(HOOK1, f - 1)][1], sm[min(RISE0, f + 1)][1]
-            v = math.degrees(b - a) / max(1, min(RISE0, f + 1) - max(HOOK1, f - 1))
+            fa, fb = max(HOOK1, f - 1), min(RISE0, f + 1)
+            (pa, ta, _), (pb, tb, _) = self._cam[fa], self._cam[fb]
+            fwd = (tb - pb).normalized()
+            right = Vector((fwd.y, -fwd.x, 0.0)).normalized() if abs(fwd.z) < 0.99 else Vector((1, 0, 0))
+            side = ((pb - pa) - (tb - ta) * 0.0).dot(right) / max(1, fb - fa)
+            sub = (tb - pb).length
+            v = math.degrees(side / sub) - math.degrees(((tb - ta)).dot(right) / max(1, fb - fa) / sub)
+            v += math.degrees(sm[fb][1] - sm[fa][1]) / max(1, fb - fa)
             raw[f] = max(-ROLL_MAX, min(ROLL_MAX, -ROLL_K * v))
         self._roll = {}
         for f in sm:
