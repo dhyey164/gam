@@ -59,6 +59,13 @@ assert len(WORDS) == 81, "narration must be the locked 81-word v3.1 script"
 FRAMES = 870
 
 
+def ease(df, n):
+    """C28 move ease: a smootherstep of a smootherstep. A slow, visible start, a fast middle (3.5x the average
+    speed, where the subject hands over) and a long soft landing. Peak acceleration 18.8 x angle / n^2, so moves
+    travel (dolly, crane, truck) more than they turn."""
+    return smooth01(smooth01(df / n))
+
+
 def T(t):                                        # video time (s) -> frame
     return int(round(t * FPS))
 
@@ -439,7 +446,7 @@ class Scene(v1.Scene):
         uv_sphere("FingerTip", 0.2, "skin", parent=root, center=(0.75, 0, 0), sx=4.0, sy=1.0, sz=0.95)
         uv_sphere("FingerNail", 0.15, "nail", parent=root, center=(0.2, 0, 0.17), sx=1.15, sz=0.18)
         out_ = tip + ax * 1.6
-        f_in0, f_in1, f_out0, f_out1 = B_NAIL - 12, B_NAIL + 8, B_FISH - 8, B_FISH + 12
+        f_in0, f_in1, f_out0, f_out1 = B_NAIL - 12, B_NAIL + 8, B_FISH - 22, B_FISH - 2
 
 
         def pos(f):
@@ -648,18 +655,18 @@ class Scene(v1.Scene):
             (78, 20, (P, Vector((0.06, 0, 0.16)), 14, -16, 0.72, 22, 6, 0.04)),            # low, looking up as it sinks
             (CK10 - 14, 20, (P, Vector((0.02, 0, 0.0)), -6, 24, 0.95, 24, -6, 0.04)),      # "Ten meters": crossing the line
             (138, 18, (P, Vector((0.16, -0.02, 0.2)), 18, 6, 0.66, 24, 6, 0.05)),          # balloon squeezed: pressure x2
-            (CK200 - 16, 22, (P, Vector((0.0, 0, 0.3)), -16, -26, 1.1, 22, -6, 0.04)),     # "Two hundred": look up, light going
+            (CK200 - 16, 22, (P, Vector((0.0, 0, 0.3)), -16, -26, 1.1, 22, -2, 0.04)),     # "Two hundred": look up, light going
             (228, 18, (P, Vector((0.14, -0.02, 0.16)), 20, 10, 0.66, 24, 6, 0.05)),        # "sunlight is gone": balloon close
             (CK500 - 18, 22, (P, Vector((-0.2, -0.03, 0.08)), -26, 6, 1.25, 26, -6, 0.04)),  # "Five hundred": thermometer
             (CK500 + 22, 18, (P, Vector((-0.34, -0.05, -0.08)), -14, 2, 0.8, 26, 6, 0.05)),  # "four degrees": column locks
             (352, 20, (P, Vector((0.12, -0.02, 0.14)), 16, 14, 0.66, 24, 6, 0.05)),        # "all year": balloon, smaller
-            (B_HALF - 14, 22, (P, Vector((0.2, -0.05, 0.12)), 24, 8, 0.92, 26, 6, 0.04)),   # "Half an hour later": clock
+            (B_HALF - 14, 22, (P, Vector((0.2, -0.05, 0.12)), 24, 8, 0.92, 26, 0, 0.04)),   # "Half an hour later": clock
             (PEB_LAND - 18, 20, (P, Vector((0.02, 0, 0.1)), -8, 14, 0.9, 24, -6, 0.05)),   # "it lands": low on the silt
             (B_NAIL - 8, 24, (W, nail, 16, 22, 1.45, 28, 6, 0.04)),                       # "Down here": the fingertip
             (T(16.3), 20, (W, nail + Vector((0, 0, 0.02)), 4, 16, 1.02, 28, -6, 0.05)),  # "two adults standing"
             (T(17.2), 20, (W, nail + Vector((0, 0.02, 0.0)), -12, 28, 0.96, 28, -6, 0.05)),  # "every fingernail"
-            (B_FISH - 14, 24, (S, Vector((-0.06, -0.04, 0.07)), -12, 30, 1.5, 40, 4, 0.04)),  # "something turns to look"
-            (F_NAME - 10, 20, (S, Vector((-0.04, -0.04, 0.07)), 6, 12, 1.35, 46, 6, 0.05)),  # "a Baikal sculpin": hero
+            (B_FISH - 14, 24, (S, Vector((-0.06, -0.04, 0.07)), -12, 30, 1.5, 36, 4, 0.04)),  # "something turns to look"
+            (F_NAME - 10, 20, (S, Vector((-0.04, -0.04, 0.07)), 6, 12, 1.35, 40, 6, 0.05)),  # "a Baikal sculpin": hero
             (F_HAND - 16, 20, (S, Vector((-0.1, 0.06, 0.15)), -8, 24, 1.6, 38, -6, 0.04)),  # "smaller than your hand"
             (B_REAL - 8, 40, (W, bk, -14, 22, 44.0, 26, -2, 0.01)),                          # "It's real": pull out to Baikal
             (F_DEEP - 14, 20, (W, bk + Vector((0.2, 0, -4.0)), -18, 18, 36.0, 26, -1, 0.01)),  # "deepest lake on Earth"
@@ -667,13 +674,18 @@ class Scene(v1.Scene):
 
     def _resolve(self, fr, f, t0):
         anchor, off, az, el, d, lens, daz, push = fr
+        if anchor is not None or off.z > -5:              # re-frames travel more than they turn (C28 ease)
+            az, el = 0.55 * az, 10.0 + 0.6 * (el - 10.0)
         if anchor == "peb":
             base = self.peb_pos(f)
         elif anchor:
             base = self._track(anchor)[f]
         else:
             base = Vector((0, 0, 0))
-        k = max(0.0, (f - t0) / FPS)
+        # after a move lands the camera coasts on in the same direction and slows to a near-stop (an exponential
+        # tail, tau 0.9 s), so every move reads as: speed up, travel, slow down, settle (owner: not linear)
+        t = max(0.0, (f - t0) / FPS)
+        k = 1.5 * 0.9 * (1.0 - math.exp(-t / 0.9))
         return [base + off, math.radians(az + daz * k), math.radians(el), math.log(d) - push * k, math.log(lens)]
 
     def _track(self, name):
@@ -710,8 +722,12 @@ class Scene(v1.Scene):
             a, b = self._pose(self._resolve(pv, t0, t0)), self._pose(self._resolve(fr, t0, t0))
             da, db = (a[1] - a[0]).normalized(), (b[1] - b[0]).normalized()
             deg = math.degrees(math.acos(max(-1.0, min(1.0, da.dot(db)))))
-            ne = max(n, math.ceil(4.0 * math.sqrt(deg)))
-            F.append((t0 - (ne - n) // 2, ne, fr))
+            ne = max(n + 4, math.ceil(8.4 * math.sqrt(deg)))
+            ts = t0 - (ne - n) // 2
+            if len(F) > 1:                                # never start before the last move has landed
+                ts = max(ts, F[-1][0] + F[-1][1] - 2)
+            F.append((ts, ne, fr))
+        self._moves = [(t0, n) for t0, n, _ in F[1:]]
         rows = {}
         for f in range(HOOK1, RISE0 + 1):
             st = None
@@ -722,11 +738,13 @@ class Scene(v1.Scene):
                 if st is None or n == 0:
                     st = cur
                 else:
-                    u = smooth01((f - t0) / n)
-                    st = [st[0].lerp(cur[0], u)] + [a + (b - a) * u for a, b in zip(st[1:], cur[1:])]
+                    u = ease(f - t0, n)
+                    ul = smooth01((f - t0) / n)                   # the lens eases gently: no snap zoom (C15)
+                    st = [st[0].lerp(cur[0], u)] + [a + (b - a) * u for a, b in zip(st[1:4], cur[1:4])] + \
+                         [st[4] + (cur[4] - st[4]) * ul]
             rows[f] = st
         # light Gaussian pass (C16) so no move starts or stops hard; the hook and the rise stay exact
-        sig, R = 2.0, 6
+        sig, R = 1.2, 4
         w = [math.exp(-0.5 * (k / sig) ** 2) for k in range(-R, R + 1)]
         sm = {}
         for f in range(HOOK1, RISE0 + 1):

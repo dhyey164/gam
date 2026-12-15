@@ -475,7 +475,8 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
 
 # ------------------------------------------------------------------ camera life (C28, owner refs: coin toss, glove)
 def check_camlife(mod, subjects, still=0.002, max_still=36, still_share=0.25, reframe=0.012, max_gap=60,
-                  min_h=0.15, min_frac=0.7):
+                  min_h=0.15, min_frac=0.7, settle=0.12, swell=2.0,
+                  swell_med=3.2):
     """C28: the camera is never stiff. Measured on the owner's reference shorts (optical flow): the camera is
     still in only 11-19% of frames (never > ~1 s), re-frames 1.5-1.8 times a second with fast eased moves, and
     the subject fills 40-70% of the frame. Checks, per frame:
@@ -524,10 +525,21 @@ def check_camlife(mod, subjects, still=0.002, max_still=36, still_share=0.25, re
         F.append(fr)
         H.append(h)
     n = len(P)
-    cm, fm = [0.0], [0.0]
+    follow = {}
+    for g0, g1, name in getattr(mod, "QA_CAM_FOLLOW", []):
+        ob = bpy.data.objects[name]
+        for f in range(max(1, g0 - 1), min(mod.FRAMES, g1) + 1):
+            scene.frame_set(f)
+            follow[f] = ob.matrix_world.translation.copy()
+    cm, fm, cr = [0.0], [0.0], [0.0]
     for i in range(1, n):
         turn = math.acos(max(-1.0, min(1.0, D[i].dot(D[i - 1]))))
         cm.append((P[i] - P[i - 1]).length / R[i] + turn + abs(math.log(L[i] / L[i - 1])))
+        dp = P[i] - P[i - 1]
+        if i + 1 in follow and i in follow:
+            dp = dp - (follow[i + 1] - follow[i])
+        rm = sorted(R[max(0, i - 4):i + 5])[len(R[max(0, i - 4):i + 5]) // 2]   # median: a ray slipping past an edge is not a move
+        cr.append(dp.length / rm + turn + abs(math.log(L[i] / L[i - 1])))   # the camera's own move
         a, b = F[i - 1], F[i]
         if a and b and a[0] == b[0]:
             daz = (b[1] - a[1] + math.pi) % (2 * math.pi) - math.pi
@@ -536,7 +548,11 @@ def check_camlife(mod, subjects, still=0.002, max_still=36, still_share=0.25, re
         else:
             fm.append(0.0)
     sm = lambda x: [sum(x[max(0, i - 2):i + 3]) / len(x[max(0, i - 2):i + 3]) for i in range(len(x))]
-    cs, fs = sm(cm), sm(fm)
+    cs, fs, crs = sm(cm), sm(fm), sm(cr)
+    if os.environ.get("QA_DUMP_CAM"):
+        a, b = map(int, os.environ["QA_DUMP_CAM"].split(","))
+        for i in range(a - 1, b):
+            print(f"cam f{i + 1} fs {fs[i]:.4f} crs {crs[i]:.4f} R {R[i]:.2f}")
     resting = lambda f: any(a <= f <= b for a, b in rest)
     # still
     st = [cs[i] + fs[i] < still and not resting(i + 1) for i in range(n)]
@@ -565,6 +581,41 @@ def check_camlife(mod, subjects, still=0.002, max_still=36, still_share=0.25, re
                 gaps += 1
                 fail("camlife", f"{prefixes[0]}: no re-frame f{a}-f{b} ({(b - a) / 30:.1f} s at one framing; a fast eased "
                                 f"move to a new view at least every {max_gap / 30:.1f} s, C28)")
+    # eased, not linear (owner, blockout v5: "very linear and boring, the camera should slow down and speed up
+    # from place to place"): between two re-frames the camera's own motion (relative to a followed subject) must
+    # settle to <= `settle` of the smaller of the two peaks, so every move visibly speeds up and slows down.
+    # A move blended over a steady drift, or moves running into each other, never settles and reads linear.
+    flat_moves, dips, linear = [], [], []
+    for f0, f1, prefixes in subjects:
+        pk = [i for i in range(max(1, f0), min(n - 1, f1))
+              if fs[i] >= reframe and crs[i] >= max(crs[max(0, i - 12):i + 13]) and crs[i] > 0]
+        for p, q in zip(pk, pk[1:]):
+            d = min(crs[p:q + 1]) / min(crs[p], crs[q])
+            if d > settle:
+                flat_moves.append((p + 1, q + 1, d))
+        # shape: from the low point before a peak to the low point after it, the peak is >= `swell` x the mean
+        # speed (a smootherstep is 1.9; a slow start, a fast middle and a long soft landing is ~2.5+)
+        lows = [max(f0, pk[0] - 45) if pk else f0]
+        for p, q in zip(pk, pk[1:]):
+            lows.append(min(range(p, q + 1), key=lambda j: crs[j]))
+        if pk:
+            lows.append(min(min(n - 1, f1), pk[-1] + 45))
+        for k, p in enumerate(pk):
+            seg = crs[lows[k]:lows[k + 1] + 1]
+            r = crs[p] / (sum(seg) / len(seg))
+            dips.append(round(r, 2))
+            if r < swell:
+                linear.append((p + 1, r))
+    med = sorted(dips)[len(dips) // 2] if dips else 99.0
+    if med < swell_med:
+        fail("camlife", f"the camera's moves are evenly paced (median peak {med:.1f}x the mean speed, need >= "
+                        f"{swell_med}): every move should speed up and slow down visibly, not glide (C28)")
+    for p, r in linear:
+        fail("camlife", f"re-frame at f{p} moves too evenly: peak {r:.1f}x its mean speed (need >= {swell}); slow "
+                        f"start, fast middle, long soft landing (C28)")
+    for p, q, d in flat_moves:
+        fail("camlife", f"moves f{p} and f{q} run into each other: the camera only slows to {d:.0%} of their speed "
+                        f"between them (need <= {settle:.0%}); ease out, settle, then ease into the next (C28)")
     # subject size
     small = 0
     for f0, f1, prefixes in subjects:
@@ -574,7 +625,9 @@ def check_camlife(mod, subjects, still=0.002, max_still=36, still_share=0.25, re
             small += 1
             fail("camlife", f"{prefixes[0]} (f{f0}-f{f1}) fills >= {min_h:.0%} of the frame height in only {ok:.0%} of "
                             f"frames (median {sorted(hs)[len(hs) // 2]:.1%}); get close, subject big (C28)")
-    print(f"camlife: still {share:.0%} of frames (longest {run} f), {gaps} beat gaps without a re-frame, "
+    if os.environ.get("QA_DUMP_CAM"):
+        print("dips", sorted(round(x, 3) for x in dips))
+    print(f"camlife: {len(linear)} evenly-paced re-frames, {len(flat_moves)} run-ons; still {share:.0%} of frames (longest {run} f), {gaps} beat gaps without a re-frame, "
           f"{small} beats with a small subject")
 
 
