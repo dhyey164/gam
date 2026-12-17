@@ -1015,13 +1015,71 @@ def check_show(mod, shows, step=3, min_frac=0.6):
     print(f"show: {len(shows)} named things, {bad} not shown")
 
 
+def check_pov(mod, spec, step=1):
+    """Found footage (owner, Backrooms reference review): the camera IS the character's head or hand-held camera.
+    It never flies away from the body: its height above the floor under it stays in a person's reach (crouch to
+    arm raised), it never moves faster than a person runs (except across an art-directed QA_CUTS cut), and when it
+    travels it carries the body's step bob in 3D (a gliding dolly reads as a drone, not a person).
+    Scene QA_POV = {"eye": (lo, hi) m, "vmax": m/s, "bob": m (min vertical bob rms while travelling)}."""
+    import bpy
+    import numpy as np
+    from mathutils import Vector
+    scene = bpy.context.scene
+    cam = scene.camera
+    lo, hi = spec.get("eye", (0.25, 2.1))
+    vmax, bob = spec.get("vmax", 7.0), spec.get("bob", 0.008)
+    cut = set(getattr(mod, "QA_CUTS", []))
+    P, Hs, bad_h = [], [], []
+    for f in range(1, mod.FRAMES + 1, step):
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        o = cam.matrix_world.translation.copy()
+        P.append((f, o))
+        hit, loc, _n, _i, hob = scene.ray_cast(dg, o, Vector((0, 0, -1)), distance=50)[:5]
+        while hit and (hob.get("qa_ghost") or any(m and m.name.startswith("Ink") for m in hob.data.materials[:1])):
+            hit, loc, _n, _i, hob = scene.ray_cast(dg, loc - Vector((0, 0, 1e-3)), Vector((0, 0, -1)), distance=50)[:5]
+        h = (o.z - loc.z) if hit else None
+        Hs.append(h)
+        if h is None or not lo <= h <= hi:
+            bad_h.append(f)
+    if bad_h:
+        fail("pov", f"camera out of a person's reach above the floor ({lo}-{hi} m) on {len(bad_h)} frames, "
+                    f"first {bad_h[:6]} (h={[None if Hs[(b - 1) // step] is None else round(Hs[(b - 1) // step], 2) for b in bad_h[:3]]})")
+    fps = mod.FPS / step
+    fast = [f for (f, a), (g, b) in zip(P, P[1:]) if not any(f < c <= g for c in cut) and (b - a).length * fps > vmax]
+    if fast:
+        fail("pov", f"camera faster than a person runs ({vmax} m/s) on {len(fast)} frames, first {fast[:6]}")
+    # step bob: over every 1 s window where the camera travels > 0.6 m/s, the vertical position minus its
+    # 0.4 s running mean must wobble by >= bob (rms)
+    z = np.array([p.z for _f, p in P]); xy = np.array([(p.x, p.y) for _f, p in P])
+    w = max(3, int(round(0.4 * fps))); k = np.ones(w) / w
+    zr = z - np.convolve(np.pad(z, (w // 2, w - 1 - w // 2), mode="edge"), k, "valid")
+    sp = np.r_[0, np.linalg.norm(np.diff(xy, axis=0), axis=1)] * fps
+    for j in range(1, len(P)):
+        if any(P[j - 1][0] < c <= P[j][0] for c in cut):
+            sp[j] = 0.0                                 # the jump across a hard cut is not travel
+    win = int(round(fps)); glide = []
+    for i in range(0, len(z) - win, win // 2):
+        fr = [P[j][0] for j in range(i, i + win)]
+        if any(fr[0] < c <= fr[-1] for c in cut):
+            continue
+        if sp[i:i + win].mean() > 0.6 and zr[i:i + win].std() < bob:
+            glide.append(fr[0])
+    if glide:
+        fail("pov", f"camera glides like a drone (travels without a step bob >= {bob * 100:.1f} cm) in "
+                    f"{len(glide)} one-second windows, first at frames {glide[:6]}")
+    hv = [h for h in Hs if h is not None]
+    print(f"pov: eye height {min(hv):.2f}-{max(hv):.2f} m, top speed {sp.max():.1f} m/s, "
+          f"{len(bad_h)} out-of-reach, {len(fast)} too fast, {len(glide)} glide windows")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene")
     ap.add_argument("--audio")
     ap.add_argument("--frames")
     ap.add_argument("--zframes", default="")
-    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins,hook,center,show,camlife")
+    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins,hook,center,show,camlife,pov")
     a = ap.parse_args()
     skip = set(a.skip.split(","))
     if a.scene:
@@ -1039,6 +1097,12 @@ def main():
         if "collide" not in skip:
             kw = {k: getattr(mod, "QA_" + k.upper()) for k in ("movers", "solids") if hasattr(mod, "QA_" + k.upper())}
             check_collide(mod, **kw)
+        pov = getattr(mod, "QA_POV", None)
+        if pov is not None and "pov" not in skip:
+            # found footage: the shake, whips and body-locked framing ARE the style, so the explainer camera rules
+            # (C15 no wiggle, C16/C28 eased re-frames, C24 fly-in hook, C25 centring) give way to check_pov
+            check_pov(mod, pov)
+            skip |= {"camfeel", "camlife", "hook", "center"}
         if "camfeel" not in skip:
             check_camfeel(mod)
         if "dead" not in skip:
