@@ -1020,7 +1020,10 @@ def check_pov(mod, spec, step=1):
     It never flies away from the body: its height above the floor under it stays in a person's reach (crouch to
     arm raised), it never moves faster than a person runs (except across an art-directed QA_CUTS cut), and when it
     travels it carries the body's step bob in 3D (a gliding dolly reads as a drone, not a person).
-    Scene QA_POV = {"eye": (lo, hi) m, "vmax": m/s, "bob": m (min vertical bob rms while travelling)}."""
+    Scene QA_POV = {"eye": (lo, hi) m, "vmax": m/s, "bob": m (min vertical bob rms while travelling)}.
+    With "body": an object at the character's feet, the camera is measured against the body instead of the floor
+    under the lens: the feet stay on a floor, the lens stays within "reach" m of them sideways and "eye" above them
+    (a camera lowered into a hole on an outstretched arm is still held by someone)."""
     import bpy
     import numpy as np
     from mathutils import Vector
@@ -1028,6 +1031,8 @@ def check_pov(mod, spec, step=1):
     cam = scene.camera
     lo, hi = spec.get("eye", (0.25, 2.1))
     vmax, bob = spec.get("vmax", 7.0), spec.get("bob", 0.008)
+    body = bpy.data.objects[spec["body"]] if spec.get("body") else None
+    reach = spec.get("reach", 0.9)
     cut = set(getattr(mod, "QA_CUTS", []))
     P, Hs, bad_h = [], [], []
     for f in range(1, mod.FRAMES + 1, step):
@@ -1035,15 +1040,32 @@ def check_pov(mod, spec, step=1):
         dg = bpy.context.evaluated_depsgraph_get()
         o = cam.matrix_world.translation.copy()
         P.append((f, o))
-        hit, loc, _n, _i, hob = scene.ray_cast(dg, o, Vector((0, 0, -1)), distance=50)[:5]
-        while hit and (hob.get("qa_ghost") or any(m and m.name.startswith("Ink") for m in hob.data.materials[:1])):
-            hit, loc, _n, _i, hob = scene.ray_cast(dg, loc - Vector((0, 0, 1e-3)), Vector((0, 0, -1)), distance=50)[:5]
-        h = (o.z - loc.z) if hit else None
+        def down(src):
+            hit, loc, _n, _i, hob = scene.ray_cast(dg, src, Vector((0, 0, -1)), distance=50)[:5]
+            # (props underfoot such as a glove, a letter or a puff are not what he stands on: floors are big)
+            while hit and (hob.get("qa_ghost") or any(m and m.name.startswith("Ink") for m in hob.data.materials[:1])
+                           or (body and max(hob.dimensions) < 0.5)):
+                hit, loc, _n, _i, hob = scene.ray_cast(dg, loc - Vector((0, 0, 1e-3)), Vector((0, 0, -1)), distance=50)[:5]
+            return hit, loc
+        if body:                                        # a boot is ~10 cm wide: it bridges a seam between boards
+            ft0 = body.matrix_world.translation + Vector((0, 0, 0.3))
+            hits = [down(ft0 + Vector(d)) for d in ((0, 0, 0), (0.05, 0, 0), (-0.05, 0, 0), (0, 0.05, 0), (0, -0.05, 0))]
+            hits = [x for x in hits if x[0]]
+            hit, loc = max(hits, key=lambda x: x[1].z) if hits else (False, None)
+        else:
+            hit, loc = down(o)
+        if body:
+            ft = body.matrix_world.translation
+            on_floor = hit and abs(loc.z - ft.z) < 0.12
+            side = (Vector((o.x, o.y)) - Vector((ft.x, ft.y))).length
+            h = (o.z - ft.z) if on_floor and side <= reach else None
+        else:
+            h = (o.z - loc.z) if hit else None
         Hs.append(h)
         if h is None or not lo <= h <= hi:
             bad_h.append(f)
     if bad_h:
-        fail("pov", f"camera out of a person's reach above the floor ({lo}-{hi} m) on {len(bad_h)} frames, "
+        fail("pov", f"camera out of a person's reach ({lo}-{hi} m up{', ' + str(reach) + ' m out, feet on a floor' if body else ''}) on {len(bad_h)} frames, "
                     f"first {bad_h[:6]} (h={[None if Hs[(b - 1) // step] is None else round(Hs[(b - 1) // step], 2) for b in bad_h[:3]]})")
     fps = mod.FPS / step
     fast = [f for (f, a), (g, b) in zip(P, P[1:]) if not any(f < c <= g for c in cut) and (b - a).length * fps > vmax]
@@ -1068,7 +1090,7 @@ def check_pov(mod, spec, step=1):
     if glide:
         fail("pov", f"camera glides like a drone (travels without a step bob >= {bob * 100:.1f} cm) in "
                     f"{len(glide)} one-second windows, first at frames {glide[:6]}")
-    hv = [h for h in Hs if h is not None]
+    hv = [h for h in Hs if h is not None] or [0.0]
     print(f"pov: eye height {min(hv):.2f}-{max(hv):.2f} m, top speed {sp.max():.1f} m/s, "
           f"{len(bad_h)} out-of-reach, {len(fast)} too fast, {len(glide)} glide windows")
 

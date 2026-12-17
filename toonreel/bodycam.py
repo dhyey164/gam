@@ -75,12 +75,24 @@ def frame(src, f, meta, fonts, rng):
     W, H = im.size
     k = W / 540.0
     # chest-cam motion: overscan 6 %, shift and roll
-    dx, dy, roll = sway(f, meta.get("walk", []), fps)
-    z = 1.06
-    big = im.resize((int(W * z), int(H * z)), Image.BICUBIC).rotate(roll, Image.BICUBIC)
-    ox = int((big.width - W) / 2 + dx * W)
-    oy = int((big.height - H) / 2 + dy * H)
-    im = big.crop((ox, oy, ox + W, oy + H))
+    if meta.get("shake3d"):
+        # the 3D camera already carries the body's sway, steps and whips (C29); a fast turn smears across the
+        # frames the shutter saw (blend toward the previous frames by how far the view turned)
+        bl = meta.get("blur", [])
+        deg = bl[f - 1] if f - 1 < len(bl) else 0.0
+        w = max(0.0, min(0.7, (deg - 2.5) / 14.0))
+        if w > 0 and f > 1 and f != cut:
+            for back, share in ((1, 0.6), (2, 0.4)):
+                pf = os.path.join(os.path.dirname(src), f"{max(1, f - back):04d}.png")
+                if os.path.exists(pf) and not (cut and f - back < cut <= f):
+                    im = Image.blend(im, Image.open(pf).convert("RGB").resize((W, H)), w * share)
+    else:
+        dx, dy, roll = sway(f, meta.get("walk", []), fps)
+        z = 1.06
+        big = im.resize((int(W * z), int(H * z)), Image.BICUBIC).rotate(roll, Image.BICUBIC)
+        ox = int((big.width - W) / 2 + dx * W)
+        oy = int((big.height - H) / 2 + dy * H)
+        im = big.crop((ox, oy, ox + W, oy + H))
     # cheap sensor look: slight desaturation and a vignette
     im = Image.blend(im, im.convert("L").convert("RGB"), 0.25)
     vig = Image.new("L", (W, H), 0)

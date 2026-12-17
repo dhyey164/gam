@@ -49,4 +49,8 @@ the subject. Every move the camera makes is a move a body makes (a step, a turn 
 eye height above the floor under the camera stays in reach, travel never beats a person's sprint (except across
 `QA_CUTS`), and every second of travel carries a 3D step bob. In POV scenes the explainer camera checks (camfeel,
 camlife, hook, center) give way to it. On H1 blockout v2 it fails: out of reach at frame 515, too fast on 31
-frames (the fly-in hook), and 22 gliding one-second windows.
+frames (the fly-in hook), and 22 gliding one-second windows. With `"body"` (an empty at the character's feet) the
+lens is measured against the body: feet on a floor (a boot-wide probe, so seams between boards don't count), the lens
+within `reach` sideways and `eye` above them. `scenes/h1_bodycam_v2.py` (blockout v3) rebuilds the camera this way
+and passes: eye height -0.72 to 1.74 m (the cam lowered into the hatch on his arm, held up to the door glass), top
+speed 3.7 m/s, no gliding.
