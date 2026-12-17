@@ -1,17 +1,102 @@
 [
- {"t0": 0.60, "t1": 3.57, "beat": "Hook", "text": "This is my bodycam from the last house on my route."},
- {"t0": 4.59, "t1": 6.97, "beat": "Build", "text": "I read gas meters. That's the whole job."},
- {"t0": 7.42, "t1": 11.48, "beat": "Build", "text": "This house has been empty for six years. The owner's in a care home."},
- {"t0": 11.93, "t1": 15.19, "beat": "Threat", "text": "But every month, the meter moves. Someone's using gas."},
- {"t0": 15.64, "t1": 16.43, "beat": "Build", "text": "So I went in."},
- {"t0": 17.43, "t1": 21.46, "beat": "Build", "text": "Dust on everything. Dust on the floor. No footprints. Except mine."},
- {"t0": 22.46, "t1": 26.93, "beat": "Threat", "text": "The stove was cold. But I could hear ticking. It came from under the floor."},
- {"t0": 27.38, "t1": 30.13, "beat": "Build", "text": "There's a hatch by the fridge. Stairs going down."},
- {"t0": 31.13, "t1": 33.90, "beat": "Threat", "text": "This house doesn't have a basement. I checked the plans."},
- {"t0": 34.35, "t1": 38.40, "beat": "Reveal", "text": "At the bottom: a kitchen. The same kitchen. Same table. Same clock."},
- {"t0": 39.40, "t1": 43.90, "beat": "Reveal", "text": "But this stove was lit. Four plates were set. The food was still steaming."},
- {"t0": 44.35, "t1": 47.76, "beat": "Threat", "text": "One chair was pulled out. Like someone had just stood up."},
- {"t0": 48.21, "t1": 49.48, "beat": "Build", "text": "I didn't go down."},
- {"t0": 50.48, "t1": 53.41, "beat": "Build", "text": "Back in my van, I checked the meter one last time."},
- {"t0": 53.86, "t1": 58.60, "beat": "Loop", "text": "By the meter, tonight this house cooked dinner for\u2026 five.", "split": [[53.86, 56.6], [58.11, 58.60]]}
+ {
+  "t0": 0.3,
+  "t1": 2.72,
+  "beat": "Hook",
+  "text": "This is my bodycam from the last house on my route."
+ },
+ {
+  "t0": 2.92,
+  "t1": 4.82,
+  "beat": "Build",
+  "text": "I read gas meters. That's the whole job."
+ },
+ {
+  "t0": 5.02,
+  "t1": 8.34,
+  "beat": "Build",
+  "text": "This house has been empty for six years. The owner's in a care home."
+ },
+ {
+  "t0": 8.54,
+  "t1": 11.18,
+  "beat": "Threat",
+  "text": "But every month, the meter moves. Someone's using gas."
+ },
+ {
+  "t0": 11.38,
+  "t1": 12.39,
+  "beat": "Build",
+  "text": "So I went in."
+ },
+ {
+  "t0": 12.59,
+  "t1": 15.84,
+  "beat": "Build",
+  "text": "Dust on everything. Dust on the floor. No footprints. Except mine."
+ },
+ {
+  "t0": 16.04,
+  "t1": 19.82,
+  "beat": "Threat",
+  "text": "The stove was cold. But I could hear ticking. It came from under the floor."
+ },
+ {
+  "t0": 20.02,
+  "t1": 22.47,
+  "beat": "Build",
+  "text": "There's a hatch by the fridge. Stairs going down."
+ },
+ {
+  "t0": 22.67,
+  "t1": 25.55,
+  "beat": "Threat",
+  "text": "This house doesn't have a basement. I checked the plans."
+ },
+ {
+  "t0": 25.75,
+  "t1": 29.08,
+  "beat": "Reveal",
+  "text": "At the bottom: a kitchen. The same kitchen. Same table. Same clock."
+ },
+ {
+  "t0": 29.28,
+  "t1": 33.05,
+  "beat": "Reveal",
+  "text": "But this stove was lit. Four plates were set. The food was still steaming."
+ },
+ {
+  "t0": 33.25,
+  "t1": 35.98,
+  "beat": "Threat",
+  "text": "One chair was pulled out. Like someone had just stood up."
+ },
+ {
+  "t0": 36.18,
+  "t1": 37.07,
+  "beat": "Build",
+  "text": "I didn't go down."
+ },
+ {
+  "t0": 37.27,
+  "t1": 39.51,
+  "beat": "Build",
+  "text": "Back in my van, I checked the meter one last time."
+ },
+ {
+  "t0": 39.71,
+  "t1": 42.89,
+  "beat": "Loop",
+  "text": "By the meter, tonight this house cooked dinner for\u2026 five.",
+  "split": [
+   [
+    39.71,
+    41.9
+   ],
+   [
+    42.41,
+    42.89
+   ]
+  ]
+ }
 ]

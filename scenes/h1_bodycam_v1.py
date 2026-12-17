@@ -46,19 +46,35 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(__file__))
 from toonreel.toon import key, set_interp  # noqa: E402
 
-FPS, FRAMES = 30, 1800
+FPS, FRAMES = 30, 1326              # 44.2 s (Audio's tight re-cut)
 LINES = json.load(open(os.path.join(ROOT, "assets/h1/lines.json")))
+# The scene is written on the first 60 s take's clock ("script seconds", assets/h1/lines_60s.json). T() maps script
+# seconds onto the tight 44.2 s cut, line by line (each line's start and end, plus the dial tick, the hatch thud
+# and "five"), so every beat lands on its words. Durations given in frames (moves, ticks, puffs) are not squeezed.
+OLD = json.load(open(os.path.join(ROOT, "assets/h1/lines_60s.json")))
+WARP = [(0.0, 0.0)]
+for _o, _n in zip(OLD, LINES):
+    WARP += [(_o["t0"], _n["t0"]), (_o["t1"], _n["t1"])]
+WARP += [(14.25, 9.5), (49.05, 37.0), (56.6, 41.9), (58.11, 42.41), (60.0, 44.2)]
+WARP = sorted(set(WARP))
 
 
-def T(t):                           # video seconds -> frame (frame 1 = 0.0 s)
-    return int(round(t * FPS)) + 1
+def warp(t):
+    for (a, x), (b, y) in zip(WARP, WARP[1:]):
+        if t <= b:
+            return x + (y - x) * (t - a) / (b - a)
+    return WARP[-1][1] + (t - WARP[-1][0])
+
+
+def T(t):                           # script seconds -> frame of the 44.2 s cut (frame 1 = 0.0 s)
+    return min(int(round(warp(t) * FPS)) + 1, FRAMES)
 
 
 HIDE = (1e-4, 1e-4, 1e-4)
 Z0 = 3.0                            # ground level (the world sits on a 3 m plinth: the basement stays above z = 0)
 F = Z0 + 0.45                       # house floor (porch deck, hall, kitchen)
 B = F - 2.85                        # basement floor
-CUT = T(49.8)                       # the one cut: back in the van
+CUT = int(round(37.2 * 30)) + 1      # the one cut: back in the van (37.2 s on the tight cut)
 EVENTS, LABELS = [], []
 rnd = random.Random(51)
 
@@ -169,7 +185,8 @@ def ease(u):                        # an ease of an ease: a slow start, a quick 
 
 
 EASE_ACC = 18.8                     # peak |ease''| (per unit time squared)
-TURN_ACC = 0.55                     # deg/frame^2 a turn may accelerate (camfeel's limit is 0.6): big turns take longer
+SMOOTH_ACC = 5.8                    # peak |smooth01''|
+TURN_ACC = 0.58                     # deg/frame^2 a turn may accelerate (camfeel's limit is 0.6): big turns take longer
 
 
 def turn_frames(deg):
@@ -347,9 +364,9 @@ class Scene:
         fp = empty("FlapPivot", Vector((0.0, -0.047, F + 0.93)) - self.door.location, parent=self.door)
         flap = box("DoorFlap", -0.12, 0.12, -0.003, 0.003, -0.03, 0.03, "metal", parent=fp)
         flap.location = (0, 0, -0.03)
-        for f in range(1, T(5.0), 1):
+        for f in range(1, T(17.0), 1):
             a = 0.0
-            for t0 in (1.9, 2.45):
+            for t0 in (1.9, 2.45, 16.3):                # gusts; then the door swinging open rattles it
                 t = (f - T(t0)) / FPS
                 if t > 0:
                     a += -0.55 * math.exp(-5.0 * t) * abs(math.sin(2 * math.pi * t / 0.3)) * smooth01(t / 0.05)
@@ -371,7 +388,7 @@ class Scene:
             n.location = (0, 0, 0.021)
             self.needles.append(hub)
         # the fast dial (0) ticks on while we watch; dial 2 makes one loud tick on "the meter moves" (14.3 s)
-        for i, ticks in ((0, (6.35, 7.0, 13.05, 13.7, 15.05)), (2, (14.25,))):
+        for i, ticks in ((0, (6.35, 7.0, 13.05, 13.7, 14.9)), (2, (14.25,))):
             hub = self.needles[i]
             a = hub.rotation_euler.y
             for t in ticks:
@@ -517,8 +534,8 @@ class Scene:
             key(p, "rotation_euler", f, (0, math.radians(9) * math.sin(math.pi * ph), 0), "LINEAR")
         hub = self.base["sechub"]
         a = hub.rotation_euler.y
-        for k in range(16):                             # the ticking we heard: one tick a second (34.8 s on)
-            f0 = T(34.8 + k)
+        for k in range(12):                             # the ticking we heard: one tick a second (34.8 s on)
+            f0 = T(34.8) + FPS * k
             key(hub, "rotation_euler", f0, (0, a, 0), "LINEAR")
             a += math.radians(6 * 4)                    # (drawn 4x the real step, so the tick reads on a phone)
             key(hub, "rotation_euler", f0 + 2, (0, a, 0), "LINEAR")
@@ -682,53 +699,56 @@ class Scene:
         mtr = Vector((METER[0], -0.4, METER[2] - 0.05))
         mail = Vector((0.0, 0.5, F + 0.2))
         hatch = Vector((1.3, 5.4, F))
-        S = [
+        tbl, clk = Vector((-0.9, 7.55, B + 1.3)), Vector((-0.9, 7.9, B + 1.5))
+        S = [   # times on the 44.2 s cut (Audio's tight re-cut): one shot per phrase, 1.3-2.5 s each
             (0.0, 1, (0.35, -9.4, Z0 + 1.45), door, 24, 1, "cut"),        # frame 1: the house, far down the path
             (0.03, 40, (0.1, -1.3, F + 1.35), door, 26, 1, "hook"),       # C24 hook: one fast push up to the door
-            (2.1, 40, (-0.15, -1.95, F + 1.35), bulb, 24, 1, ""),           # step back: the door and the dead porch bulb
-            (3.5, 44, (1.0, -1.35, F + 1.3), mtr, 26, 1, ""),             # 2 the gas meter (the glove wipes it)
-            (6.1, 22, (1.45, -1.1, F + 1.15), mtr, 28, 0.6, ""),          #   push in on the dials
-            (7.15, 40, (0.02, -0.34, F + 1.78), mail, 26, 0.25, ""),      # 3 the mail pile through the door glass
-            (9.9, 22, (0.1, -0.33, F + 1.8), mail + Vector((0.05, 0.05, 0)), 30, 0.25, ""),
-            (11.5, 40, (1.42, -1.2, F + 1.15), mtr, 28, 0.6, ""),         # 4 back to the meter
-            (13.4, 20, (1.5, -1.05, F + 1.1), mtr, 30, 0.3, ""),          #   the dial ticks at 14.3
-            (15.15, 30, (0.2, -1.15, F + 1.3), Vector((0.0, -0.02, F + 1.05)), 26, 0.5, ""),   # 5 the door
-            (16.75, 30, (0.0, 0.95, F + 1.35), Vector((0.0, 3.4, F + 0.3)), 24, 1, ""),        #   through the doorway
-            (17.9, 30, (0.05, 1.7, F + 1.35), Vector((0.0, 2.9, F)), 24, 1, ""),               # 6 dust on the floor
-            (19.25, 26, (0.08, 2.3, F + 1.35), Vector((0.05, 3.9, F)), 24, 1, ""),             #   no footprints ahead
-            (20.5, 30, (0.12, 2.75, F + 1.35), Vector((0.15, 3.05, F)), 22, 0.5, ""),          #   except mine, at my feet
-            (21.75, 40, (1.15, 5.5, F + 1.35), Vector((2.3, 6.95, F + 0.9)), 26, 1, ""),       # 7 the stove
-            (23.6, 20, (1.35, 6.15, F + 1.3), Vector((2.3, 6.8, F + 0.95)), 30, 0.5, ""),      #   glove over the burner
-            (25.15, 30, (1.0, 4.0, F + 1.35), hatch, 24, 1, ""),          #   the floor: ticking under it
-            (27.0, 24, None, Vector((1.45, 5.4, F - 0.05)), 24, 1, ""),         # 8 the hatch by the fridge
-            (28.45, 26, (1.3, 4.2, F + 1.3), Vector((1.4, 5.6, F - 0.3)), 24, 0.5, ""),        #   over it, look down
-            (29.75, 20, (1.3, 4.32, F + 1.25), Vector((1.3, 6.4, B + 0.6)), 24, 0.5, ""),            #   stairs going down
-            (30.9, 30, (1.25, 4.28, F + 1.3), Vector((1.25, 4.8, F + 1.15)), 24, 0.3, ""),     # 9 the plan, held up
-            (32.7, 22, (1.25, 4.36, F + 1.3), Vector((1.25, 4.8, F + 1.13)), 26, 0.3, ""),
-            (34.15, 40, (1.3, 5.3, F - 0.42), Vector((-0.8, 7.1, B + 0.8)), 24, 0.0, ""),      # 10 crane down the stairs
-            (36.3, 24, (1.3, 5.35, F - 0.44), Vector((-0.9, 7.55, B + 1.3)), 26, 0.0, ""),     #   same table, same clock
-            (37.4, 22, (1.3, 5.4, F - 0.46), Vector((-0.9, 7.9, B + 1.5)), 30, 0.0, ""),       #   (push in on the clock)
-            (38.25, 40, (1.3, 5.6, F - 0.72), Vector((2.25, 6.95, B + 1.0)), 32, 0.0, ""),     # 11 the lit stove
-            (40.4, 40, (1.28, 5.62, F - 0.74), Vector((-0.9, 6.85, B + 0.8)), 30, 0.0, ""),   #   four plates, steaming
-            (42.95, 20, (1.26, 5.64, F - 0.76), Vector((-0.75, 6.9, B + 0.8)), 32, 0.0, ""),
-            (44.2, 24, (1.24, 5.64, F - 0.78), Vector((0.3, 7.0, B + 0.55)), 32, 0.0, ""),     # 12 the chair
-            (46.2, 30, (1.14, 5.74, F - 0.86), Vector((0.32, 7.0, B + 0.5)), 38, 0.0, ""),
-            (47.85, 30, (1.3, 3.9, F + 1.35), hatch, 24, 0.5, ""),       # 13 fast pull back up: the hatch drops
-            (49.8, 1, DRIVER, Vector((-0.75, -11.0, Z0 + 1.35)), 24, 0.15, "cut"),  # 14 CUT: back in the van
-            (50.45, 30, None, Vector((-0.85, -12.5, Z0 + 1.0)), 26, 0.15, ""),    #   tilt down to the meter reader
-            (52.2, 20, None, Vector((-0.83, -12.55, Z0 + 1.08)), 30, 0.15, ""),
-            (53.7, 30, None, Vector((0.0, 0.0, Z0 + 2.6)), 28, 0.01, ""),         # 15 look up: every window lit
-            (55.35, 24, None, Vector((0.0, 0.0, Z0 + 2.4)), 34, 0.01, ""),
-            (56.2, 40, (-0.55, -13.05, Z0 + 1.36), Vector((SEAT[0], SEAT[1] + 0.02, SEAT[2] + 0.03)), 32, 0.3, ""),
-        ]                                                                          # lean over: a fifth plate on the seat
-        return [(T(t), n, p if p is None else Vector(p), Vector(q), lens, dr, kind) for t, n, p, q, lens, dr, kind in S]
+            (1.45, 36, (-0.15, -1.95, F + 1.35), bulb, 24, 1, ""),        # step back: the door and the dead porch bulb
+            (2.75, 40, (1.0, -1.35, F + 1.3), mtr, 26, 1, ""),            # 2 "I read gas meters" (the glove wipes it)
+            (4.25, 18, (1.45, -1.1, F + 1.15), mtr, 28, 0.6, ""),         #   push in on the dials
+            (4.95, 40, (0.02, -0.34, F + 1.78), mail, 26, 0.25, ""),      # 3 the mail pile through the door glass
+            (6.75, 18, None, Vector((0.25, 0.85, F)), 30, 0.25, ""),      #   to the letter that just slid off
+            (7.85, 40, (1.42, -1.2, F + 1.15), mtr, 28, 0.6, ""),         # 4 "the meter moves": back to it
+            (9.6, 20, (1.5, -1.05, F + 1.1), mtr, 30, 0.3, ""),           #   (loud dial tick at 9.5)
+            (10.55, 26, (0.2, -1.15, F + 1.3), Vector((0.0, -0.02, F + 1.05)), 26, 0.5, ""),   # 5 "So I went in"
+            (12.1, 28, (0.0, 0.95, F + 1.35), Vector((0.0, 3.4, F + 0.3)), 24, 1, ""),         #   through the doorway
+            (13.1, 26, (0.05, 1.7, F + 1.35), Vector((0.0, 2.9, F)), 24, 1, ""),               # 6 dust on the floor
+            (14.15, 22, (0.08, 2.3, F + 1.35), Vector((0.05, 3.9, F)), 24, 1, ""),             #   no footprints ahead
+            (14.95, 28, (0.12, 2.75, F + 1.35), Vector((0.15, 3.05, F)), 22, 0.5, ""),         #   except mine
+            (15.95, 40, (1.15, 5.5, F + 1.35), Vector((2.3, 6.95, F + 0.9)), 26, 1, ""),       # 7 the cold stove
+            (17.4, 18, (1.35, 6.15, F + 1.3), Vector((2.3, 6.8, F + 0.95)), 30, 0.5, ""),      #   glove over the burner
+            (18.2, 34, (1.0, 4.0, F + 1.35), hatch, 24, 1, ""),           #   "under the floor": the lid knocks
+            (19.95, 22, (1.08, 4.15, F + 1.33), Vector((1.45, 5.4, F - 0.05)), 26, 1, ""),   # 8 the hatch by the fridge
+            (20.8, 26, (1.3, 4.2, F + 1.3), Vector((1.4, 5.6, F - 0.3)), 24, 0.5, ""),         #   over it, look down
+            (21.75, 18, (1.3, 4.32, F + 1.25), Vector((1.3, 6.4, B + 0.6)), 24, 0.5, ""),      #   stairs going down
+            (22.5, 28, (1.25, 4.28, F + 1.3), Vector((1.25, 4.8, F + 1.15)), 24, 0.3, ""),     # 9 the plan, held up
+            (24.2, 20, (1.25, 4.36, F + 1.3), Vector((1.25, 4.8, F + 1.13)), 26, 0.3, ""),
+            (25.3, 40, (1.3, 5.3, F - 0.42), Vector((-0.8, 7.1, B + 0.8)), 24, 0.0, ""),       # 10 crane down the stairs
+            (26.9, 24, (1.3, 5.35, F - 0.44), tbl, 26, 0.0, ""),           #   same table, same clock
+            (28.0, 20, (1.3, 5.4, F - 0.46), clk, 30, 0.0, ""),            #   (push in on the clock)
+            (28.85, 40, (1.3, 5.6, F - 0.72), Vector((2.25, 6.95, B + 1.0)), 32, 0.0, ""),     # 11 "this stove was lit"
+            (30.25, 40, (1.28, 5.62, F - 0.74), Vector((-0.9, 6.85, B + 0.8)), 30, 0.0, ""),   #   four plates, steaming
+            (32.1, 20, (1.1, 5.85, F - 0.9), Vector((-0.75, 6.9, B + 0.8)), 34, 0.0, ""),    #   lean in: steaming
+            (33.0, 26, (1.06, 5.88, F - 0.94), Vector((0.3, 7.0, B + 0.55)), 32, 0.0, ""),     # 12 the chair
+            (34.6, 24, (0.98, 5.95, F - 1.0), Vector((0.32, 7.0, B + 0.5)), 38, 0.0, ""),
+            (35.75, 30, (1.3, 3.9, F + 1.35), hatch, 24, 0.5, ""),       # 13 pull back up: the hatch drops (37.0)
+            ((CUT - 1) / FPS, 1, DRIVER, Vector((-0.75, -11.0, Z0 + 1.35)), 24, 0.15, "cut"),  # 14 CUT: back in the van
+            (37.45, 30, None, Vector((-0.85, -12.5, Z0 + 1.0)), 26, 0.15, ""),     #   tilt down to the meter reader
+            (38.65, 18, None, Vector((-0.83, -12.55, Z0 + 1.08)), 30, 0.15, ""),
+            (39.55, 36, None, Vector((0.0, 0.0, Z0 + 2.6)), 28, 0.01, ""),         # 15 look up: every window lit
+            (40.85, 34, (-0.55, -13.05, Z0 + 1.36), Vector((SEAT[0], SEAT[1] + 0.02, SEAT[2] + 0.03)), 32, 0.3, ""),
+        ]                                                                          # lean over: a fifth plate ("five" 42.41)
+        return [(int(round(t * FPS)) + 1, n, p if p is None else Vector(p), Vector(q), lens, dr, kind)
+                for t, n, p, q, lens, dr, kind in S]
 
     def schedule(self):
         """each move starts from wherever the last one (and its drift) left the camera; turns set the length"""
         if getattr(self, "_sch", None):
             return self._sch
         sch = []
-        for f0, n, p, q, lens, dr, kind in self.shots():
+        shots = self.shots()
+        for j, (f0, n, p, q, lens, dr, kind) in enumerate(shots):
+            nxt = shots[j + 1][0] if j + 1 < len(shots) else FRAMES
             if p is None:                               # stay put (keep the drift): only the view turns
                 p = self._eval(sch[-1], max(f0, sch[-1]["f0"] + sch[-1]["n"] + 4))[0]
             d = (q - p).normalized()
@@ -743,8 +763,16 @@ class Scene:
             dy = (yb - ya + math.pi) % (2 * math.pi) - math.pi
             cmax = 1.0 if pa * pb <= 0 else math.cos(min(abs(pa), abs(pb)))
             ang = math.degrees(abs(dy) * cmax + abs(pb - pa))
-            n_eff = max(n, turn_frames(ang)) if kind != "hook" else n
-            sch.append({"f0": f0, "n": n_eff, "A": A, "B": B_, "kind": kind})
+            # the ease that fits the slot: the full ease of an ease if the turn allows it, else a blend toward a
+            # plain smootherstep (lower peak turn acceleration), and only if even that can't make it, a longer move
+            m, n_eff = 1.0, n
+            if kind != "hook" and ang > 0:
+                # a big turn may use the slack before the next shot, so it can keep the full ease (C28)
+                n = max(n, min(nxt - f0 - 4, turn_frames(ang)))
+                c = TURN_ACC * n * n / ang                  # the peak |ease''| this slot can afford
+                m = max(0.5, min(1.0, (c - SMOOTH_ACC) / (EASE_ACC - SMOOTH_ACC)))   # (>= half: it still eases, C28)
+                n_eff = max(n, int(math.ceil(math.sqrt((SMOOTH_ACC + m * (EASE_ACC - SMOOTH_ACC)) * ang / TURN_ACC))))
+            sch.append({"f0": f0, "n": n_eff, "A": A, "B": B_, "kind": kind, "m": m})
         self._sch = sch
         for e in sch:
             print(f"  cam move f{e['f0']} ({(e['f0'] - 1) / FPS:5.2f} s) {e['n']:3d} f  -> {(e['f0'] + e['n'] - 1) / FPS:5.2f} s")
@@ -760,7 +788,8 @@ class Scene:
                 u0 = 0.25
                 w = (smooth01(u0 + (1 - u0) * u) - smooth01(u0)) / (1 - smooth01(u0))
             else:
-                w = ease(u)
+                m = e.get("m", 1.0)
+                w = m * ease(u) + (1 - m) * smooth01(u)
             (ya, qa), (yb, qb) = yaw_pitch(da), yaw_pitch(db)      # heading and pitch each ease monotonically
             dy = (yb - ya + math.pi) % (2 * math.pi) - math.pi
             yw, pw = ya + dy * w, qa + (qb - qa) * w
@@ -942,13 +971,17 @@ class Scene:
 
 # ------------------------------------------------------------------ QA (see CLAUDE.md)
 # one subject per beat (C25/C27/C28): what each line is about
-QA_SUBJECTS = [
-    (T(1.5), T(2.1), ("Door",)), (T(2.9), T(3.55), ("Door", "PorchBulb")), (T(5.4), T(7.2), ("MeterBox",)),
-    (T(8.6), T(11.5), ("Mail",)), (T(12.9), T(15.15), ("MeterBox",)), (T(15.9), T(16.6), ("Door",)),
-    (T(23.0), T(25.15), ("UpStove",)), (T(27.8), T(30.9), ("HatchLid", "Step")), (T(31.8), T(34.15), ("Plan",)),
-    (T(35.5), T(38.2), ("BaseTable", "BaseClock")), (T(40.0), T(40.4), ("BaseStove", "BasePot")),
-    (T(42.0), T(44.2), ("Plate",)), (T(45.0), T(47.85), ("BaseChair1",)),
-    (T(51.4), T(53.5), ("Device",)), (T(55.0), T(56.2), ("Window",)), (T(58.0), FRAMES, ("FifthPlate",)),
+def S(t):                           # seconds on the 44.2 s cut -> frame (the camera's own clock)
+    return int(round(t * FPS)) + 1
+
+
+QA_SUBJECTS = [     # each beat runs from where its move lands to where the hand-off to the next subject starts
+    (S(0.9), S(1.5), ("Door",)), (S(2.3), S(2.83), ("Door", "PorchBulb")), (S(3.9), S(5.2), ("MeterBox",)),
+    (S(5.9), S(7.85), ("Mail",)), (S(9.0), S(10.5), ("MeterBox",)), (S(11.1), S(12.1), ("Door",)),
+    (S(16.9), S(18.75), ("UpStove",)), (S(19.6), S(22.8), ("HatchLid", "Step")), (S(23.6), S(25.3), ("Plan",)),
+    (S(26.5), S(28.85), ("BaseTable", "BaseClock")), (S(30.0), S(30.5), ("BaseStove", "BasePot")),
+    (S(31.5), S(33.0), ("Plate",)), (S(33.9), S(35.7), ("BaseChair1",)),
+    (S(38.0), S(39.5), ("Device",)), (S(40.4), S(40.85), ("Window",)), (S(42.4), FRAMES, ("FifthPlate",)),
 ]
 QA_SHOW = [
     ("gas meters", T(4.59), T(6.97), ("MeterBox", "MeterDial"), 0.08),     # (the dials sit in front of its centre)
@@ -968,7 +1001,7 @@ QA_ZFRAMES = [40, 200, 330, 500, 700, 900, 1100, 1300, 1500, 1700]
 QA_ALLOW_SNAP = ("Glove", "Plan", "Device",       # carried by the chest cam across the one cut (49.8 s, the van)
                  "PorchBulbGlow")                 # art-directed: the porch light stutters once (56.6 s)
 QA_CUTS = [CUT]                                   # art-directed: the story's time jump back to the van (production sheet)
-QA_CAM_REST = [(T(58.4), FRAMES)]                 # the last frame: hold on the fifth plate, then REC cuts
+QA_CAM_REST = [(S(43.0), FRAMES)]                 # the last frame: hold on the fifth plate, then REC cuts
 QA_HOOK = (45, 2.5)
 
 
@@ -994,8 +1027,8 @@ def export_meta(path, s):
         labels.append({"text": text, "f0": f0, "f1": f1, "pos": pts})
     meta = {"fps": FPS, "frames": FRAMES, "cut": CUT, "lines": LINES, "labels": labels,
             "events": [{"frame": f, "kind": k} for f, k in sorted(EVENTS)],
-            "walk": [[T(0.03), T(1.35)], [T(2.1), T(3.4)], [T(3.57), T(5.2)], [T(15.13), T(21.8)], [T(21.93), T(23.85)],
-                     [T(25.13), T(26.7)], [T(28.47), T(29.6)], [T(34.13), T(35.6)], [T(47.87), T(48.85)]]}
+            "walk": [[S(0.03), S(1.35)], [S(1.5), S(2.7)], [S(2.83), S(4.2)], [S(10.53), S(15.9)], [S(16.2), S(17.7)],
+                     [S(18.7), S(20.8)], [S(20.97), S(21.8)], [S(25.3), S(26.7)], [S(35.73), S(36.7)]]}
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w") as fh:
         json.dump(meta, fh, indent=0)
