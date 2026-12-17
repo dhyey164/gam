@@ -391,6 +391,10 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
             scene.frame_set(f)
             follow[f] = ob.matrix_world.translation.copy()
     probs = []
+    # an art-directed hard cut (a scene's QA_CUTS = [first frame of the new shot], e.g. a bodycam story's time jump)
+    # is not a camera move: the one step across it is left out of the zoom, bump and turn tests (C16 still holds
+    # on each side of it)
+    cut = {c - 1 for c in getattr(mod, "QA_CUTS", [])}
 
     def reversals(series, hyst, unit, lim, label):
         """turning points with hysteresis: a turn only counts once the motion has gone back by > hyst"""
@@ -429,7 +433,7 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
     for i in range(1, len(L)):
         dl = abs(math.log(L[i] / L[i - 1]))
         dd = abs(math.log(R[i] / R[i - 1])) if R[i] and R[i - 1] else 0.0
-        zr.append(max(0.0, dl - dd))
+        zr.append(0.0 if i in cut else max(0.0, dl - dd))
     i = 0
     while i + zoom_win <= len(zr):
         avg = sum(zr[i:i + zoom_win]) / zoom_win
@@ -451,7 +455,7 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
             dp = dp - (follow[i + 1] - follow[i])
         rel = dp.length / (R[i] or 10.0)
         turn = math.radians(abs(D[i][0] - D[i - 1][0]) * math.cos(math.radians(D[i][1])) + abs(D[i][1] - D[i - 1][1]))
-        m.append(rel + turn + abs(math.log(L[i] / L[i - 1])))
+        m.append(m[-1] if i in cut else rel + turn + abs(math.log(L[i] / L[i - 1])))
     sm = [sum(m[max(0, i - 2):i + 3]) / len(m[max(0, i - 2):i + 3]) for i in range(len(m))]   # 5-frame smoothing
     i = 1
     while i < len(sm) - 1:
@@ -465,6 +469,8 @@ def check_camfeel(mod, wiggle_m=0.12, wiggle_deg=2.0, wiggle_n=2, zoom_rate=0.02
                 continue
         i += 1
     for i in range(2, len(m)):
+        if i in cut or i - 1 in cut:
+            continue
         tr = [abs(D[k][0] - D[k - 1][0]) * math.cos(math.radians(D[k][1])) + abs(D[k][1] - D[k - 1][1]) for k in (i - 1, i)]
         if abs(tr[1] - tr[0]) > turn_jerk:
             probs.append((i + 1, f"jerky turn at f{i + 1}: turn rate jumps {tr[0]:.2f} -> {tr[1]:.2f} deg/frame"))
@@ -532,7 +538,13 @@ def check_camlife(mod, subjects, still=0.002, max_still=36, still_share=0.25, re
             scene.frame_set(f)
             follow[f] = ob.matrix_world.translation.copy()
     cm, fm, cr = [0.0], [0.0], [0.0]
+    cut = {c - 1 for c in getattr(mod, "QA_CUTS", [])}         # art-directed hard cuts (see check_camfeel)
     for i in range(1, n):
+        if i in cut:
+            cm.append(cm[-1])
+            cr.append(cr[-1])
+            fm.append(0.0)
+            continue
         turn = math.acos(max(-1.0, min(1.0, D[i].dot(D[i - 1]))))
         cm.append((P[i] - P[i - 1]).length / R[i] + turn + abs(math.log(L[i] / L[i - 1])))
         dp = P[i] - P[i - 1]

@@ -173,3 +173,5 @@ in `tools/video-review/`); `/video-review` (mod in `tools/video-review-mod/`) li
   them as geometry). See-through glows (halos, stars) get `obj["qa_ghost"] = True` so QA rays pass through them;
   keep them clear of the camera path anyway. Alpha fades are keyed on the material's `diffuse_color` too (QA reads it).
 - Grade `bloom` (compose_koi) only blooms saturated brights, so white snow never glows.
+- A story that needs a hard cut (the Bodycam Files' time jump back to the van) lists its first frame in the scene's
+  `QA_CUTS`: camfeel and camlife skip only the one step across it; every move on either side is still checked.
