@@ -17,6 +17,9 @@ LABELS = {20: "Hook: the last house on the route, rain", 100: "The gas meter (to
           800: "The same kitchen, below", 880: "The stove is lit (blue flames)", 940: "Four plates, steaming",
           1025: "One chair pulled out", 1105: "I didn't go down (lid slams)", 1160: "Van: the meter reader",
           1215: "The windows light up, one by one", 1300: "Five (the fifth plate)"}
+# stills re-rendered after a review get a new file name, so the page never shows a cached old copy
+FIXED = {205: "v2", 1215: "v2", 1300: "v2"}       # review rmxvq7rrn: blue torch + bleed, moonlit house, bread seated
+NAME = "H1 styleframes v2 (rmxvq7rrn fixes: 205, 1215, 1300)"
 meta = json.load(open(META))
 fr = sorted(int(f[:4]) for f in os.listdir(SRC) if f[:4].isdigit() and f.endswith(".png"))
 os.makedirs(OUT, exist_ok=True)
@@ -29,8 +32,10 @@ items = []
 for f in fr:
     im = B.frame(os.path.join(SRC, f"{f:04d}.png"), f, meta, fonts, random.Random(5))
     im.save(os.path.join(OUT, f"ov_{f:04d}.png"))
-    im.convert("RGB").save(os.path.join(REV, "stills", f"{f:04d}.jpg"), quality=90)
-    items.append({"file": f"stills/{f:04d}.jpg", "frame": f, "label": LABELS.get(f, f"f{f}")})
-json.dump({"name": "H1 styleframes v1 (lit set)", "fps": 30, "frames": 1326, "mode": "stills",
-           "stills": {"name": "H1 styleframes v1", "items": items}}, open(os.path.join(REV, "review.json"), "w"), indent=1)
+    fn = f"stills/{f:04d}" + (f"_{FIXED[f]}" if f in FIXED else "") + ".jpg"
+    im.convert("RGB").save(os.path.join(REV, fn), quality=90)
+    lab = LABELS.get(f, f"f{f}") + (" (fixed)" if f in FIXED else "")
+    items.append({"file": fn, "frame": f, "label": lab})
+json.dump({"name": NAME, "fps": 30, "frames": 1326, "mode": "stills",
+           "stills": {"name": NAME, "items": items}}, open(os.path.join(REV, "review.json"), "w"), indent=1)
 print(len(items), "stills")

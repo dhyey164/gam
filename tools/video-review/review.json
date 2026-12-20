@@ -1,10 +1,10 @@
 {
- "name": "H1 styleframes v1 (lit set)",
+ "name": "H1 styleframes v2 (rmxvq7rrn fixes: 205, 1215, 1300)",
  "fps": 30,
  "frames": 1326,
  "mode": "stills",
  "stills": {
-  "name": "H1 styleframes v1",
+  "name": "H1 styleframes v2 (rmxvq7rrn fixes: 205, 1215, 1300)",
   "items": [
    {
     "file": "stills/0020.jpg",
@@ -17,9 +17,9 @@
     "label": "The gas meter (torch)"
    },
    {
-    "file": "stills/0205.jpg",
+    "file": "stills/0205_v2.jpg",
     "frame": 205,
-    "label": "Six years of mail behind the door"
+    "label": "Six years of mail behind the door (fixed)"
    },
    {
     "file": "stills/0280.jpg",
@@ -82,14 +82,14 @@
     "label": "Van: the meter reader"
    },
    {
-    "file": "stills/1215.jpg",
+    "file": "stills/1215_v2.jpg",
     "frame": 1215,
-    "label": "The windows light up, one by one"
+    "label": "The windows light up, one by one (fixed)"
    },
    {
-    "file": "stills/1300.jpg",
+    "file": "stills/1300_v2.jpg",
     "frame": 1300,
-    "label": "Five (the fifth plate)"
+    "label": "Five (the fifth plate) (fixed)"
    }
   ]
  }

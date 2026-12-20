@@ -1056,6 +1056,52 @@ def check_show(mod, shows, step=3, min_frac=0.6):
     print(f"show: {len(shows)} named things, {bad} not shown")
 
 
+def _objs_bvh(objs, dg):
+    """one BVH of the evaluated, world-space triangles of objs (and the raw vertices, for distance probes)"""
+    from mathutils.bvhtree import BVHTree
+    verts, polys = [], []
+    for o in objs:
+        oe = o.evaluated_get(dg)
+        me = oe.to_mesh()
+        k = len(verts)
+        verts += [oe.matrix_world @ v.co for v in me.vertices]
+        polys += [[k + i for i in p.vertices] for p in me.polygons]
+        oe.to_mesh_clear()
+    return (BVHTree.FromPolygons(verts, polys) if polys else None), verts
+
+
+def check_contact(mod, pairs, gap=0.006):
+    """C30 (review rmxvq7rrn: "the hand passed through the paper ... make it attach"): a thing that rests on or is
+    held by another touches it and never cuts through it. pairs: the scene's QA_CONTACT = [(prop prefixes, support
+    prefixes, frames)]. FAIL if any prop triangle intersects a support triangle, or if the prop's nearest vertex is
+    more than `gap` off the support (floating)."""
+    import bpy
+    scene = bpy.context.scene
+    bad = 0
+    for props, supports, frames in pairs:
+        props, supports = tuple(props), tuple(supports)
+        for f in frames:
+            scene.frame_set(f)
+            dg = bpy.context.evaluated_depsgraph_get()
+            P = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(props)]
+            S = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(supports)]
+            if not P or not S:
+                fail("contact", f"f{f}: no mesh named {props[0]}* or {supports[0]}*")
+                bad += 1
+                continue
+            bp, vp = _objs_bvh(P, dg)
+            bs, _ = _objs_bvh(S, dg)
+            cut = len(bp.overlap(bs))
+            near = min((bs.find_nearest(v)[3] for v in vp), default=1e9)
+            if cut:
+                bad += 1
+                fail("contact", f"f{f}: {props[0]} cuts through {supports[0]} ({cut} intersecting triangle pairs; C30)")
+            elif near > gap:
+                bad += 1
+                fail("contact", f"f{f}: {props[0]} floats {near * 1000:.0f} mm off {supports[0]} (> {gap * 1000:.0f} mm; C30)")
+    print(f"contact: {len(pairs)} resting/held pairs, {bad} bad")
+
+
 def check_pov(mod, spec, step=1):
     """Found footage (owner, Backrooms reference review): the camera IS the character's head or hand-held camera.
     It never flies away from the body: its height above the floor under it stays in a person's reach (crouch to
@@ -1143,7 +1189,7 @@ def main():
     ap.add_argument("--audio")
     ap.add_argument("--frames")
     ap.add_argument("--zframes", default="")
-    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins,hook,center,show,camlife,pov")
+    ap.add_argument("--skip", default="", help="comma list: snaps,zfight,camera,void,collide,camfeel,dead,facing,ink,flat,particles,twins,hook,center,show,camlife,pov,contact")
     a = ap.parse_args()
     skip = set(a.skip.split(","))
     if a.scene:
@@ -1187,6 +1233,8 @@ def main():
             check_camlife(mod, mod.QA_SUBJECTS)
         if "show" not in skip and hasattr(mod, "QA_SHOW"):
             check_show(mod, mod.QA_SHOW)
+        if "contact" not in skip and hasattr(mod, "QA_CONTACT"):
+            check_contact(mod, mod.QA_CONTACT)
         if "twins" not in skip and hasattr(mod, "QA_TWINS"):
             check_twins(mod, mod.QA_TWINS)
     if a.audio:

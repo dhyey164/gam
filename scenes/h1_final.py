@@ -341,6 +341,54 @@ def squeeze(o, axis, by):
     o.matrix_world = Matrix.Translation(c) @ S @ Matrix.Translation(-c) @ o.matrix_world
 
 
+def seat_on(o, supports, clear=0.002, slide=(0.0, 0.01, 0.02, 0.03, 0.04), tilts=range(-24, 25, 3)):
+    """rest a loose prop (a slice of bread) on what holds it (plate, stew) instead of through it (C30, review
+    rmxvq7rrn): slide it in toward the plate's centre, tilt it about its tangent axis and drop it until its lowest
+    point sits `clear` above the support surface under it. Picks the lowest resting pose that stays on the plate."""
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    V, P = [], []
+    for s in supports:
+        se = s.evaluated_get(dg)
+        me = se.to_mesh()
+        k = len(V)
+        V += [se.matrix_world @ v.co for v in me.vertices]
+        P += [[k + i for i in p.vertices] for p in me.polygons]
+        se.to_mesh_clear()
+    bvh = BVHTree.FromPolygons(V, P)
+    c0 = sum(V, Vector()) / len(V)                     # the plate's centre
+    W = [o.matrix_world @ v.co for v in o.data.vertices]
+    cb = sum(W, Vector()) / len(W)
+    u = Vector((cb.x - c0.x, cb.y - c0.y, 0)).normalized()
+    t = Vector((0, 0, 1)).cross(u)
+
+    def below(p):
+        hit = bvh.ray_cast(Vector((p.x, p.y, p.z + 0.5)), Vector((0, 0, -1)))
+        return hit[0].z if hit[0] is not None else None
+
+    best = None
+    for s in slide:
+        for a in tilts:
+            R = (Matrix.Translation(cb - u * s) @ Matrix.Rotation(math.radians(a), 4, t) @ Matrix.Translation(-cb))
+            Q = [R @ w for w in W]
+            zs = [(q, below(q)) for q in Q]
+            under = [(q, z) for q, z in zs if z is not None]
+            if len(under) < 0.6 * len(Q):              # most of it must be over the plate (no balancing on the rim)
+                continue
+            lift = max(z + clear - q.z for q, z in under)
+            Rz = Matrix.Translation((0, 0, lift)) @ R
+            cz = (Rz @ cb).z
+            if best is None or cz < best[0] - 1e-4:
+                best = (cz, Rz, s, a)
+    _, Rz, s, a = best
+    if o.data.users > 1:                               # the four basement slices share one mesh
+        o.data = o.data.copy()
+    mw = o.matrix_world
+    o.data.transform(mw.inverted() @ Rz @ mw)
+    o.data.update()
+    return s, a
+
+
 # (mover, [others], sign x 6 mm along the shared normals: +1 out in front of the other face, -1 tucked behind it)
 UNFIGHT = [
     ("Z2_dust_layer", ["kit_floor"], 1), ("hatch_frame", ["kit_floor"], 2),
@@ -436,6 +484,11 @@ class Scene:
                            Matrix.Translation((0, 0, -2.7)) @ lw.matrix_world)
         scene.frame_set(1)
         self.fixes = moved
+        # the bread on each plate cut through the plate's rim (review rmxvq7rrn): rest it on the plate and stew
+        for n in [o.name for o in bpy.data.objects if o.name.endswith("_bread")]:
+            base = n[:-len("bread")]
+            sup = [O[base + k] for k in ("plate", "stew", "chunks") if base + k in O]
+            moved.append((n, "seated", seat_on(O[n], sup)))
         print("set fixes:", moved)
 
     def body(self):
@@ -478,20 +531,29 @@ class Scene:
         ramp.color_ramp.elements[0].position = 0.0
         ramp.color_ramp.elements[0].color = (0.07, 0.085, 0.08, 1)
         ramp.color_ramp.elements[1].position = 0.55
-        ramp.color_ramp.elements[1].color = (0.014, 0.035, 0.042, 1)
+        ramp.color_ramp.elements[1].color = (0.012, 0.03, 0.06, 1)
         nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
         bg = nt.nodes.new("ShaderNodeBackground")
         bg.inputs["Strength"].default_value = 1.0
         nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
         nt.links.new(bg.outputs[0], out.inputs["Surface"])
         vol = nt.nodes.new("ShaderNodeVolumePrincipled")         # wet air: light shafts from the torch and the bulbs
-        vol.inputs["Color"].default_value = (0.7, 0.85, 0.85, 1)
+        vol.inputs["Color"].default_value = (0.68, 0.8, 0.95, 1)
         vol.inputs["Density"].default_value = 0.018
         vol.inputs["Anisotropy"].default_value = 0.45
         nt.links.new(vol.outputs[0], out.inputs["Volume"])
-        sun = self.light("L_moon", "SUN", Vector((0, 0, 20)), (0.55, 0.78, 0.85), 0.5)
-        sun.data.angle = math.radians(3)
-        sun.rotation_euler = (math.radians(55), 0, math.radians(200))   # from high behind the street, onto the facade
+        # the moon (review rmxvq7rrn: "moon light to see the house"). A sun lamp can't do it: EEVEE treats the world
+        # volume (the wet-air haze) as infinite and absorbs all sun and sky light, so the old sun lit nothing. The
+        # moon is a big, cold area light high over the street behind the van, raking the house front (the van's roof
+        # and body keep it out of the cab); its scatter is the blue moonlit rain in front of the house.
+        moon_at, house = Vector((-4.0, -16.0, 14.0)), Vector((0.0, -2.0, 6.0))
+        moon = self.light("L_moon", "AREA", moon_at, (0.55, 0.7, 1.0), MOON_W, size=(8.0, 8.0), aim=house - moon_at)
+        moon.data.volume_factor = 0.45                   # a cold sheen in the rain, not a wall of fog
+        # at the door the moon stays low under the cloud (the torch leads); after the time jump to the van (the hard
+        # cut) the cloud has cleared and the moon shows the whole house front for the look-back
+        self.lit(moon, 1, MOON_W * 0.4, "CONSTANT")
+        self.lit(moon, CUT - 1, MOON_W * 0.4, "CONSTANT")
+        self.lit(moon, CUT, MOON_W, "CONSTANT")
 
     def light(self, name, kind, at, rgb, energy, size=0.05, parent=None, aim=None, col="ZL_Lights"):
         ld = bpy.data.lights.new(name, kind)
@@ -528,15 +590,23 @@ class Scene:
         O, E = self.O, self.E
         scene = bpy.context.scene
         SODIUM, WARM, TEAL, RED = (1.0, 0.56, 0.24), (1.0, 0.74, 0.5), (0.45, 0.78, 0.82), (1.0, 0.12, 0.05)
+        TORCH = (0.74, 0.86, 1.0)
         # torch: held in the left hand just under the lens and pointed where we look (C29: the light is ours; the
         # modelled torch sits out of frame low-left)
         scene.frame_set(1)
         cm = self.M[1]
         at = cm @ Vector((-0.14, -0.16, -0.1))
         aim = (cm @ Vector((0.0, -0.25, -3.0))) - at
-        self.torch = self.light("L_torch", "SPOT", at, (1.0, 0.94, 0.84), 60.0, size=0.02, aim=aim, parent=self.cam)
+        # a cold LED torch (review rmxvq7rrn, flashlight ref): blue-white, its beam visible in the wet air
+        self.torch = self.light("L_torch", "SPOT", at, TORCH, 60.0, size=0.02, aim=aim, parent=self.cam)
         self.torch.data.spot_size = math.radians(80)
         self.torch.data.spot_blend = 0.75
+        self.torch.data.volume_factor = 2.2
+        # its colour bleed: the beam bounces off whatever it hits and washes the room around it in a soft blue
+        # (a broad dim fill a metre ahead of the lens, moving with the torch and keyed with it in cues())
+        self.bleed = self.light("L_torch_bleed", "POINT", cm @ Vector((0.0, -0.15, -1.1)), (0.32, 0.5, 1.0), 9.0,
+                                size=0.9, parent=self.cam)
+        self.bleed.data.volume_factor = 0.0
         # porch bulb: dead (it comes on by itself while we look back from the van, cues())
         self.porch = self.light("L_porch_bulb", "POINT", E("LIGHT_porch_bulb"), SODIUM, 0.0, size=0.03,
                                 parent=O["LIGHT_porch_bulb"])
@@ -587,6 +657,20 @@ class Scene:
             if p.type == "BSDF_PRINCIPLED":
                 p.inputs["Base Color"].default_value = (0.02, 0.025, 0.025, 1)
                 p.inputs["Roughness"].default_value = 0.08
+        # the van windscreen was a pale, half-opaque smear sheet: lit by the sodium lamp it washed the look-back brown
+        # and hid the house (review rmxvq7rrn). Keep its smears and drops, but as a dark, mostly clear wet glass
+        wm = bpy.data.materials["PBR_windscreen_rain"]
+        nt = wm.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        bsdf.inputs["Base Color"].default_value = (0.05, 0.06, 0.065, 1)
+        al = bsdf.inputs["Alpha"]
+        if al.is_linked:
+            src = al.links[0].from_socket
+            mul = nt.nodes.new("ShaderNodeMath")
+            mul.operation = "MULTIPLY"
+            mul.inputs[1].default_value = 0.35
+            nt.links.new(src, mul.inputs[0])
+            nt.links.new(mul.outputs[0], al)
         self.porch_mat = own_material(O["porch_bulb_bulb"], "EMIT_bulb")
         emit_socket(self.porch_mat)[0].default_value = 0.0
         emit_socket(bpy.data.materials["EMIT_tube"])[0].default_value = 18.0
@@ -596,11 +680,12 @@ class Scene:
     # ---- the light cues of the story
     def cues(self):
         # the torch is off in the van (after the cut); it stutters once when the chair scrapes (34.1 s)
-        self.lit(self.torch, 1, 60.0, "CONSTANT")
-        for df, e in ((0, 60.0), (2, 15.0), (4, 50.0), (6, 18.0), (9, 60.0)):
-            self.lit(self.torch, sec(34.15) + df, e, "LINEAR")
-        self.lit(self.torch, CUT - 1, 60.0, "CONSTANT")
-        self.lit(self.torch, CUT, 0.0, "CONSTANT")
+        keys = [(1, 60.0, "CONSTANT")] + [(sec(34.15) + df, e, "LINEAR") for df, e in
+                                          ((0, 60.0), (2, 15.0), (4, 50.0), (6, 18.0), (9, 60.0))]
+        keys += [(CUT - 1, 60.0, "CONSTANT"), (CUT, 0.0, "CONSTANT")]
+        for f, e, i in keys:
+            self.lit(self.torch, f, e, i)
+            self.lit(self.bleed, f, e * 9.0 / 60.0, i)      # the blue bounce dies with the torch
         tl = bpy.data.materials["EMIT_bulb_torch_lens"]
         s, _ = emit_socket(tl)
         ksock(s, CUT - 1, 20.0, "CONSTANT", tl.node_tree)
@@ -943,6 +1028,10 @@ QA_MOVERS = ("hand.R",)
 QA_SOLIDS = ("kit_stove_body", "hatch_lid", "door_front", "gas_meter_housing")
 QA_ZFRAMES = [40, 200, 330, 500, 700, 900, 1100, 1300]
 # carried by the body-cam across the one cut (the van): hands, sleeves, torch, plan and reader jump with it
+# C30 (review rmxvq7rrn): each slice of bread rests on its plate (and stew), never through the rim
+MOON_W = 1500.0   # the moon key on the house front (W, an 8 m area light ~17 m away)
+QA_CONTACT = [((f"{b}_bread",), (f"{b}_plate", f"{b}_stew", f"{b}_chunks"), [600, 940, 1300])
+              for b in ("base_plate_1", "base_plate_2", "base_plate_3", "base_plate_4", "fifth_plate_1")]
 QA_ALLOW_SNAP = ("hand.", "sleeve.", "torch", "floor_plan", "meter_reader")
 
 
