@@ -534,7 +534,7 @@ class Scene:
         cm = self.M[1]
         at = cm @ Vector((-0.14, -0.16, -0.1))
         aim = (cm @ Vector((0.0, -0.25, -3.0))) - at
-        self.torch = self.light("L_torch", "SPOT", at, (1.0, 0.94, 0.84), 120.0, size=0.02, aim=aim, parent=self.cam)
+        self.torch = self.light("L_torch", "SPOT", at, (1.0, 0.94, 0.84), 60.0, size=0.02, aim=aim, parent=self.cam)
         self.torch.data.spot_size = math.radians(80)
         self.torch.data.spot_blend = 0.75
         # porch bulb: dead (it comes on by itself while we look back from the van, cues())
@@ -556,6 +556,10 @@ class Scene:
         self.light("L_stair_bulb", "POINT", E("LIGHT_stair_bulb"), SODIUM, 30.0, size=0.03, parent=O["LIGHT_stair_bulb"])
         self.light("L_base_ceiling", "POINT", E("LIGHT_base_ceiling_fitting"), WARM, 260.0, size=0.04,
                    parent=O["LIGHT_base_ceiling_fitting"])
+        # the lamp's shade throws a tight pool on the table; a soft bounce off the warm ceiling fills the rest of the
+        # room, so the pulled-out chair (34 s) reads in the warm light, not in the dark
+        self.light("L_base_bounce", "AREA", E("LIGHT_base_ceiling_fitting") + Vector((0.6, 0.2, 0.45)), WARM, 140.0,
+                   size=(2.6, 2.6), aim=Vector((0, 0, -1)))
         self.flame_light = self.light("L_base_stove_flame", "POINT", E("LIGHT_base_stove_flame"), (0.3, 0.5, 1.0),
                                       6.0, size=0.15)
         self.tube = self.light("L_corridor_tube", "AREA", E("LIGHT_corridor_tube") + Vector((0, 0, -0.06)),
@@ -578,6 +582,11 @@ class Scene:
         for n, s in (("stair_bulb_bulb", 25.0), ("base_ceiling_fitting_bulb", 30.0), ("torch_lens", 20.0)):
             ms, mc = emit_socket(own_material(O[n], "EMIT_bulb"))
             ms.default_value = s
+        # wet glass (door, meter): a dark body so the torch only catches highlights on it and we see through it
+        for p in bpy.data.materials["PBR_glass_wet"].node_tree.nodes:
+            if p.type == "BSDF_PRINCIPLED":
+                p.inputs["Base Color"].default_value = (0.02, 0.025, 0.025, 1)
+                p.inputs["Roughness"].default_value = 0.08
         self.porch_mat = own_material(O["porch_bulb_bulb"], "EMIT_bulb")
         emit_socket(self.porch_mat)[0].default_value = 0.0
         emit_socket(bpy.data.materials["EMIT_tube"])[0].default_value = 18.0
@@ -587,10 +596,10 @@ class Scene:
     # ---- the light cues of the story
     def cues(self):
         # the torch is off in the van (after the cut); it stutters once when the chair scrapes (34.1 s)
-        self.lit(self.torch, 1, 120.0, "CONSTANT")
-        for df, e in ((0, 120.0), (2, 30.0), (4, 100.0), (6, 35.0), (9, 120.0)):
+        self.lit(self.torch, 1, 60.0, "CONSTANT")
+        for df, e in ((0, 60.0), (2, 15.0), (4, 50.0), (6, 18.0), (9, 60.0)):
             self.lit(self.torch, sec(34.15) + df, e, "LINEAR")
-        self.lit(self.torch, CUT - 1, 120.0, "CONSTANT")
+        self.lit(self.torch, CUT - 1, 60.0, "CONSTANT")
         self.lit(self.torch, CUT, 0.0, "CONSTANT")
         tl = bpy.data.materials["EMIT_bulb_torch_lens"]
         s, _ = emit_socket(tl)

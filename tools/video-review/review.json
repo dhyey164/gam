@@ -1,1 +1,96 @@
-{"name":"h1_bodycam_blockout_v3_pov.mp4","fps":30,"frames":1326}
+{
+ "name": "H1 styleframes v1 (lit set)",
+ "fps": 30,
+ "frames": 1326,
+ "mode": "stills",
+ "stills": {
+  "name": "H1 styleframes v1",
+  "items": [
+   {
+    "file": "stills/0020.jpg",
+    "frame": 20,
+    "label": "Hook: the last house on the route, rain"
+   },
+   {
+    "file": "stills/0100.jpg",
+    "frame": 100,
+    "label": "The gas meter (torch)"
+   },
+   {
+    "file": "stills/0205.jpg",
+    "frame": 205,
+    "label": "Six years of mail behind the door"
+   },
+   {
+    "file": "stills/0280.jpg",
+    "frame": 280,
+    "label": "The meter moves (loud tick)"
+   },
+   {
+    "file": "stills/0370.jpg",
+    "frame": 370,
+    "label": "Door opens: the dusty hall"
+   },
+   {
+    "file": "stills/0450.jpg",
+    "frame": 450,
+    "label": "Dust, no prints but mine"
+   },
+   {
+    "file": "stills/0530.jpg",
+    "frame": 530,
+    "label": "Cold stove, ticking below"
+   },
+   {
+    "file": "stills/0600.jpg",
+    "frame": 600,
+    "label": "Knocks: the hatch lid"
+   },
+   {
+    "file": "stills/0700.jpg",
+    "frame": 700,
+    "label": "The plan: no basement"
+   },
+   {
+    "file": "stills/0800.jpg",
+    "frame": 800,
+    "label": "The same kitchen, below"
+   },
+   {
+    "file": "stills/0880.jpg",
+    "frame": 880,
+    "label": "The stove is lit (blue flames)"
+   },
+   {
+    "file": "stills/0940.jpg",
+    "frame": 940,
+    "label": "Four plates, steaming"
+   },
+   {
+    "file": "stills/1025.jpg",
+    "frame": 1025,
+    "label": "One chair pulled out"
+   },
+   {
+    "file": "stills/1105.jpg",
+    "frame": 1105,
+    "label": "I didn't go down (lid slams)"
+   },
+   {
+    "file": "stills/1160.jpg",
+    "frame": 1160,
+    "label": "Van: the meter reader"
+   },
+   {
+    "file": "stills/1215.jpg",
+    "frame": 1215,
+    "label": "The windows light up, one by one"
+   },
+   {
+    "file": "stills/1300.jpg",
+    "frame": 1300,
+    "label": "Five (the fifth plate)"
+   }
+  ]
+ }
+}
