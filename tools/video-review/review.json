@@ -1,10 +1,10 @@
 {
- "name": "H1 styleframes v2 (rmxvq7rrn fixes: 205, 1215, 1300)",
+ "name": "H1 styleframes v3 (rmxvtv347 fix: the plan held at 700)",
  "fps": 30,
  "frames": 1326,
  "mode": "stills",
  "stills": {
-  "name": "H1 styleframes v2 (rmxvq7rrn fixes: 205, 1215, 1300)",
+  "name": "H1 styleframes v3 (rmxvtv347 fix: the plan held at 700)",
   "items": [
    {
     "file": "stills/0020.jpg",
@@ -47,9 +47,9 @@
     "label": "Knocks: the hatch lid"
    },
    {
-    "file": "stills/0700.jpg",
+    "file": "stills/0700_v2.jpg",
     "frame": 700,
-    "label": "The plan: no basement"
+    "label": "The plan: no basement (fixed)"
    },
    {
     "file": "stills/0800.jpg",

@@ -434,6 +434,7 @@ class Scene:
         self.O = bpy.data.objects
         self.set_fixes()
         self.body()
+        self.hold_plan()
         self.materials()
         self.world()
         self.lights()
@@ -584,6 +585,78 @@ class Scene:
             for k in fc.keyframe_points:
                 if abs(k.co.x - f) < 0.5:
                     k.interpolation = interp
+
+    # ---- the floor plan is pinched at its corner, thumb in front and fingers behind (review rmxvtv347, ref photo)
+    def hold_plan(self):
+        """the sheet used to float through the hand (C30). GRIP_OFF is the sheet's pose in the hand bone's frame,
+        found by tools/h1_grip_search.py: no hand triangle intersects the sheet, the thumb pad sits 0.7 mm in front
+        of it and the index/middle fingertips 0.8 mm behind it. The sheet now rides the hand bone every frame it shows."""
+        from toonreel.toon import action_fcurves
+        scene = bpy.context.scene
+        fp, rig = self.O["floor_plan"], self.O["rig_hand.R"]
+        off = Matrix(GRIP_OFF)
+        shown = [f for f in range(600, CUT) if (scene.frame_set(f) or True) and fp.scale[0] > 1e-3]
+        f0, f1 = shown[0] - 2, shown[-1] + 2
+        # the fingers hold the pinch pose of frame 700 for the whole time the sheet shows, easing in and out of the
+        # rig's own animation over 6 frames on either side (C10)
+        fingers = [pb for pb in rig.pose.bones if pb.name.startswith(("thumb", "index", "middle", "ring", "pinky"))]
+        scene.frame_set(700)
+        grip = {pb.name: (pb.rotation_mode, tuple(pb.rotation_quaternion), tuple(pb.rotation_euler)) for pb in fingers}
+        edge = {}
+        for f in (f0 - 6, f1 + 6):
+            scene.frame_set(f)
+            edge[f] = {pb.name: (tuple(pb.rotation_quaternion), tuple(pb.rotation_euler)) for pb in fingers}
+        ract = rig.animation_data.action
+        names = {f'pose.bones["{pb.name}"]' for pb in fingers}
+        for fc in action_fcurves(ract):
+            if fc.data_path.rsplit(".", 1)[0] in names and fc.data_path.endswith(("rotation_quaternion", "rotation_euler")):
+                for k in [k for k in fc.keyframe_points if f0 - 6 <= k.co.x <= f1 + 6][::-1]:
+                    fc.keyframe_points.remove(k)
+        for pb in fingers:
+            mode, q, e = grip[pb.name]
+            path = "rotation_quaternion" if mode == "QUATERNION" else "rotation_euler"
+            for f, val in ((f0 - 6, edge[f0 - 6][pb.name]), (f0, (q, e)), (f1, (q, e)), (f1 + 6, edge[f1 + 6][pb.name])):
+                pb.rotation_quaternion, pb.rotation_euler = val
+                pb.keyframe_insert(path, frame=f)
+        for fc in action_fcurves(ract):
+            if fc.data_path.rsplit(".", 1)[0] in names:
+                for k in fc.keyframe_points:
+                    if f0 - 6 <= k.co.x <= f1 + 6:
+                        k.interpolation = "BEZIER"
+        # the pinched point (3 cm in from the sheet's corner): it stays in the fingers while the folded sheet opens
+        # (its x scale eases 0.5 -> 1), so the sheet unfolds out of the hand instead of shrinking away from it
+        lo, hi = Vector(fp.bound_box[0]), Vector(fp.bound_box[6])
+        cn, cen = Vector((hi.x, lo.y, 0)), Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0))
+        held = cn + (cen - cn).normalized() * 0.03 * 1.41
+        poses = {}
+        for f in range(f0, f1 + 1):
+            scene.frame_set(f)
+            P = rig.matrix_world @ rig.pose.bones["hand.R"].matrix @ off
+            sc = Vector(fp.scale)
+            R = P.to_3x3().normalized()
+            pin = P @ held
+            loc = pin - R @ Vector((held.x * sc.x, held.y * sc.y, held.z * sc.z))
+            poses[f] = Matrix.Translation(loc) @ R.to_4x4()
+        act = fp.animation_data.action
+        for fc in action_fcurves(act):
+            if fc.data_path in ("location", "rotation_euler"):
+                for k in [k for k in fc.keyframe_points if f0 <= k.co.x <= f1][::-1]:
+                    fc.keyframe_points.remove(k)
+        fp.rotation_mode = "XYZ"
+        prev = None
+        for f in range(f0, f1 + 1):
+            loc, rot, _ = poses[f].decompose()
+            e = rot.to_euler("XYZ", prev) if prev else rot.to_euler("XYZ")
+            prev = e
+            fp.location, fp.rotation_euler = loc, e
+            fp.keyframe_insert("location", frame=f)
+            fp.keyframe_insert("rotation_euler", frame=f)
+        for fc in action_fcurves(act):
+            if fc.data_path in ("location", "rotation_euler"):
+                for k in fc.keyframe_points:
+                    if f0 <= k.co.x <= f1:
+                        k.interpolation = "LINEAR"
+        scene.frame_set(1)
 
     # ---- one light at each LIGHT_ empty (17)
     def lights(self):
@@ -1029,9 +1102,17 @@ QA_SOLIDS = ("kit_stove_body", "hatch_lid", "door_front", "gas_meter_housing")
 QA_ZFRAMES = [40, 200, 330, 500, 700, 900, 1100, 1300]
 # carried by the body-cam across the one cut (the van): hands, sleeves, torch, plan and reader jump with it
 # C30 (review rmxvq7rrn): each slice of bread rests on its plate (and stew), never through the rim
+# the floor plan's pose in the right hand bone's frame: a corner pinched between thumb (front) and fingers (behind),
+# like the owner's reference (review rmxvtv347); searched by tools/h1_grip_search.py at frame 700
+GRIP_OFF = ((0.809588, -0.564571, 0.160693, -0.169880),
+            (0.479433, 0.478016, -0.735968, 0.051865),
+            (0.338692, 0.672874, 0.657671, -0.064410),
+            (0.0, 0.0, 0.0, 1.0))
 MOON_W = 1500.0   # the moon key on the house front (W, an 8 m area light ~17 m away)
 QA_CONTACT = [((f"{b}_bread",), (f"{b}_plate", f"{b}_stew", f"{b}_chunks"), [600, 940, 1300])
               for b in ("base_plate_1", "base_plate_2", "base_plate_3", "base_plate_4", "fifth_plate_1")]
+# C30 (review rmxvtv347): the right hand holds the floor plan at its surface, never through it
+QA_CONTACT += [(("floor_plan",), ("hand.R",), [690, 700, 720, 740, 760, 770])]
 QA_ALLOW_SNAP = ("hand.", "sleeve.", "torch", "floor_plan", "meter_reader")
 
 

@@ -18,8 +18,9 @@ LABELS = {20: "Hook: the last house on the route, rain", 100: "The gas meter (to
           1025: "One chair pulled out", 1105: "I didn't go down (lid slams)", 1160: "Van: the meter reader",
           1215: "The windows light up, one by one", 1300: "Five (the fifth plate)"}
 # stills re-rendered after a review get a new file name, so the page never shows a cached old copy
-FIXED = {205: "v2", 1215: "v2", 1300: "v2"}       # review rmxvq7rrn: blue torch + bleed, moonlit house, bread seated
-NAME = "H1 styleframes v2 (rmxvq7rrn fixes: 205, 1215, 1300)"
+FIXED = {205: "v2", 1215: "v2", 1300: "v2",       # review rmxvq7rrn: blue torch + bleed, moonlit house, bread seated
+         700: "v2"}                                  # review rmxvtv347: the plan pinched at its corner like the ref
+NAME = "H1 styleframes v3 (rmxvtv347 fix: the plan held at 700)"
 meta = json.load(open(META))
 fr = sorted(int(f[:4]) for f in os.listdir(SRC) if f[:4].isdigit() and f.endswith(".png"))
 os.makedirs(OUT, exist_ok=True)

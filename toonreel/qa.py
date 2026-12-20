@@ -1085,6 +1085,8 @@ def check_contact(mod, pairs, gap=0.006):
             dg = bpy.context.evaluated_depsgraph_get()
             P = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(props)]
             S = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(supports)]
+            if P and all(max(o.matrix_world.to_scale()) < 1e-3 for o in P):
+                continue                                  # hidden (HIDE scale): nothing on screen to touch
             if not P or not S:
                 fail("contact", f"f{f}: no mesh named {props[0]}* or {supports[0]}*")
                 bad += 1
