@@ -194,9 +194,11 @@ def check_camera(mod, s, ground_top=0.12, clearance=0.12):
     cam = scene.camera
     boxes = []
     for o in bpy.data.objects:
-        if o.type == "MESH" and o.dimensions.length < 30 and not o.name.startswith(("Cloud", "Hills", "Mountains")):
+        if o.type == "MESH" and o.dimensions.length < 30 and not o.name.startswith(("Cloud", "Hills", "Mountains")) \
+                and not o.get("qa_body"):      # (POV, C29: the camera person's own hands and kit are not the set)
             boxes.append(o)
     hits = defaultdict(list)
+    bvh = {}
     for f in range(1, mod.FRAMES + 1, 2):
         scene.frame_set(f)
         p = cam.matrix_world.translation
@@ -209,11 +211,46 @@ def check_camera(mod, s, ground_top=0.12, clearance=0.12):
             bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
             lo = [min(v[j] for v in bb) - clearance for j in range(3)]
             hi = [max(v[j] for v in bb) + clearance for j in range(3)]
-            if all(lo[j] < p[j] < hi[j] for j in range(3)) and o.dimensions.length < 8:
+            if all(lo[j] < p[j] < hi[j] for j in range(3)) and o.dimensions.length < 8 and \
+                    _near_surface(o, p, clearance, bvh):
                 hits[o.name].append(f)
     for k, fs in hits.items():
         fail("camera", f"camera inside/too close to {k} on frames {fs[0]}..{fs[-1]} ({len(fs)} samples)")
     print(f"camera: {len(hits)} problems")
+
+
+def _near_surface(o, p, clearance, cache):
+    """the box test above is only a first cut: a floor with a hatch in it, an L-shaped counter or a van body has a
+    box full of air. The camera is too close only if it is within `clearance` of the actual surface, or inside the
+    mesh (odd ray-crossing count along at least two of the three axes)."""
+    import bpy
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    animated = bool(o.animation_data) or any(q.animation_data for q in _parents(o))
+    key = o.name
+    if animated or key not in cache:
+        dg = bpy.context.evaluated_depsgraph_get()
+        cache[key] = BVHTree.FromObject(o, dg)
+    tree = cache[key]
+    Mi = o.matrix_world.inverted()
+    pl = Mi @ p
+    loc, _n, _i, _d = tree.find_nearest(pl)
+    if loc is None:
+        return False
+    if (o.matrix_world @ loc - p).length < clearance:
+        return True
+    odd = 0
+    for ax in (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))):
+        dl = (Mi.to_3x3() @ ax).normalized()
+        n, src = 0, pl.copy()
+        for _ in range(64):
+            hit = tree.ray_cast(src, dl)
+            if hit[0] is None:
+                break
+            n += 1
+            src = hit[0] + dl * 1e-5
+        odd += n % 2
+    return odd >= 2
 
 
 def check_void(mod, step=3, nx=5, ny=9, horizon=-0.04):
@@ -650,6 +687,7 @@ def check_dead(mod, max_gap=60, still=0.004):
     doesn't count: list its name prefixes in the scene's QA_AMBIENT."""
     import bpy
     from bpy_extras.object_utils import world_to_camera_view
+    from mathutils import Vector
     scene = bpy.context.scene
     cam = scene.camera
     amb = tuple(getattr(mod, "QA_AMBIENT", ()))
@@ -675,7 +713,10 @@ def check_dead(mod, max_gap=60, still=0.004):
             if m0 is not None and m0.animation_data:      # fades (e.g. the X-ray reveal)
                 ext = (ext[0] + m0.diffuse_color[3], ext[1])
             vis = sc > 1e-2 and not o.hide_render and (m0 is None or not m0.animation_data or m0.diffuse_color[3] > 0.02) and (o.type != "CURVE" or ext[1] - ext[0] > 1e-3)
-            st = (M.translation.copy(), sc, ext, vis)
+            # where it is on screen is where its body is: a door turning on its hinge or a bulb swinging on its cord
+            # moves although its origin (the pivot) stays put
+            bc = M @ (sum((Vector(b) for b in o.bound_box), Vector()) / 8)
+            st = (bc, sc, ext, vis)
             if o.name in prev:
                 p0, s0, e0, v0 = prev[o.name]
                 moving = (st[0] - p0).length > still or abs(sc - s0) > 0.02 * max(sc, s0) or \
@@ -1043,7 +1084,8 @@ def check_pov(mod, spec, step=1):
         def down(src):
             hit, loc, _n, _i, hob = scene.ray_cast(dg, src, Vector((0, 0, -1)), distance=50)[:5]
             # (props underfoot such as a glove, a letter or a puff are not what he stands on: floors are big)
-            while hit and (hob.get("qa_ghost") or any(m and m.name.startswith("Ink") for m in hob.data.materials[:1])
+            while hit and (hob.get("qa_ghost") or hob.get("qa_body")       # (his own sleeve under him is no floor)
+                           or any(m and m.name.startswith("Ink") for m in hob.data.materials[:1])
                            or (body and max(hob.dimensions) < 0.5)):
                 hit, loc, _n, _i, hob = scene.ray_cast(dg, loc - Vector((0, 0, 1e-3)), Vector((0, 0, -1)), distance=50)[:5]
             return hit, loc
