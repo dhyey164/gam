@@ -1136,6 +1136,68 @@ def setup_render(scene, width=1080, height=1920, fps=30, samples=1):
         ee.use_raytracing = True
 
 
+# ---- Cycles (owner, Dec 21: "relight for Cycles"). The lights above were tuned for EEVEE, which has no real bounce
+# light: fake fills stood in for it. Cycles bounces light for real, so those fills go, the basement practicals come
+# down (the room flooded bright and lost its dread) and the van's dash glow is trimmed. CYCLES_LIGHT scales each
+# light's energy (keys included); CYCLES_EMIT scales emissive materials (they light the room in Cycles).
+CYCLES_LIGHT = {"L_base_bounce": 0.0, "L_base_ceiling": 0.3, "L_torch_bleed": 0.35, "L_stair_bulb": 0.5,
+                "L_side_room_spill": 0.6, "L_corridor_tube": 0.6, "L_corridor_end_spill": 0.6,
+                "L_van_dash": 0.25, "L_meter_screen": 0.5, "L_base_stove_flame": 0.7}
+CYCLES_EMIT = {"base_ceiling_fitting_bulb": 0.35, "stair_bulb_bulb": 0.5, "EMIT_tube": 0.6, "EMIT_dash_lamp": 0.3,
+               "EMIT_screen": 0.6}
+
+
+def to_cycles(scene, samples=128):
+    from toonreel.toon import action_fcurves
+    for name, k in CYCLES_LIGHT.items():
+        ld = bpy.data.lights.get(name)
+        if ld is None:
+            continue
+        ld.energy *= k
+        if ld.animation_data and ld.animation_data.action:
+            for fc in action_fcurves(ld.animation_data.action):
+                if fc.data_path == "energy":
+                    for kp in fc.keyframe_points:
+                        kp.co.y *= k
+                        kp.handle_left.y *= k
+                        kp.handle_right.y *= k
+        if k == 0.0:
+            ob = bpy.data.objects.get(name)
+            if ob:
+                ob.hide_render = True
+    for name, k in CYCLES_EMIT.items():
+        mats = [bpy.data.materials.get(name)] if name in bpy.data.materials else [
+            ms.material for ms in bpy.data.objects[name].material_slots if ms.material] if name in bpy.data.objects else []
+        for m in mats:
+            if m is None or not m.use_nodes:
+                continue
+            for n in m.node_tree.nodes:
+                for sock in n.inputs:
+                    if sock.name in ("Emission Strength", "Strength") and not sock.is_linked and n.type in ("BSDF_PRINCIPLED", "EMISSION"):
+                        sock.default_value *= k
+            ad = m.node_tree.animation_data
+            if ad and ad.action:
+                for fc in action_fcurves(ad.action):
+                    if "Strength" in fc.data_path or "inputs[" in fc.data_path:
+                        for kp in fc.keyframe_points:
+                            kp.co.y *= k
+                            kp.handle_left.y *= k
+                            kp.handle_right.y *= k
+    scene.render.engine = "CYCLES"
+    c = scene.cycles
+    c.samples = samples
+    c.use_adaptive_sampling = True
+    c.adaptive_threshold = 0.02
+    c.use_denoising = True
+    c.denoiser = "OPENIMAGEDENOISE"
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 8, 3, 3
+    c.transmission_bounces, c.transparent_max_bounces, c.volume_bounces = 6, 16, 1
+    c.volume_step_rate = 4.0                         # the thin wet-air haze: coarse steps are enough
+    c.caustics_reflective = c.caustics_refractive = False
+    c.blur_glossy = 1.0                              # tames fireflies off the wet glass and floor
+    scene.render.use_persistent_data = True          # the set is built once, not per frame
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser()
@@ -1147,12 +1209,15 @@ def main():
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--blend", default=None)
     ap.add_argument("--draft", action="store_true", help="coarse volumes (look tests only)")
+    ap.add_argument("--engine", default="eevee", choices=("eevee", "cycles"))
     a = ap.parse_args(argv)
     _RENDER.update(samples=a.samples)
     s = Scene()
     s.build()
     scene = bpy.context.scene
     scene.render.resolution_percentage = a.scale
+    if a.engine == "cycles":
+        to_cycles(scene, samples=a.samples)
     if a.draft:
         scene.eevee.volumetric_tile_size = "16"
         scene.eevee.volumetric_samples = 16
