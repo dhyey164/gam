@@ -1143,6 +1143,7 @@ def setup_render(scene, width=1080, height=1920, fps=30, samples=1):
 CYCLES_LIGHT = {"L_base_bounce": 0.0, "L_base_ceiling": 0.3, "L_torch_bleed": 0.35, "L_stair_bulb": 0.5,
                 "L_side_room_spill": 0.6, "L_corridor_tube": 0.6, "L_corridor_end_spill": 0.6,
                 "L_van_dash": 0.25, "L_meter_screen": 0.5, "L_base_stove_flame": 0.7}
+CYCLES_SECONDS = 20.0   # per-frame sampling budget on the owner's GPU (0 = no limit)
 CYCLES_EMIT = {"base_ceiling_fitting_bulb": 0.35, "stair_bulb_bulb": 0.5, "EMIT_tube": 0.6, "EMIT_dash_lamp": 0.3,
                "EMIT_screen": 0.6}
 
@@ -1196,6 +1197,7 @@ def to_cycles(scene, samples=128):
     c.caustics_reflective = c.caustics_refractive = False
     c.blur_glossy = 1.0                              # tames fireflies off the wet glass and floor
     scene.render.use_persistent_data = True          # the set is built once, not per frame
+    c.time_limit = CYCLES_SECONDS                    # owner, Dec 21: each frame stops sampling at 20 s
 
 
 def main():
