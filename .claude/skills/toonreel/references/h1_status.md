@@ -48,3 +48,10 @@ Bodycam Files horror. 44.2 s, 30 fps, frames 1–1326, a hard cut to the van at 
 - Modeller issues and audio cue fixes were pending but messaging those sessions was blocked from the cloud
   (`elevated_session_untrusted_device`); that's the owner's call.
 - Pond #27 is paused at blockout v7 awaiting the owner's camera verdict.
+
+## Deliverables (Dec 21)
+- `out/h1/final/H1_final_v1.mp4`: the owner's Cycles render (`v1.mp4`) + bodycam HUD and captions; on Video review.
+  Known nit: "I didn't go down." lingers ~0.35 s past the cut (offered to end it at the cut).
+- `out/h1/final/H1_thumbnail.jpg`: **approved** by the owner ("Keep this one"). Made by `tools/h1_thumbnail.py`
+  from frame 718 (plan in hand over the hatch, "THIS HOUSE HAS NO BASEMENT", red ring on the stove below,
+  "SO WHO'S DOWN THERE?", REC/BODYCAM HUD, Anton font). Reuse this layout for future Bodycam Files covers.
