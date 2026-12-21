@@ -29,7 +29,7 @@ Bodycam Files horror. 44.2 s, 30 fps, frames 1–1326, a hard cut to the van at 
 ## Review history on the Video review page
 - Styleframes v1 → rmxvq7rrn (205, 1215, 1300 fixed) → rmxvtav6u (1215, 1300 approved) → rmxvtv347 (700 grip fixed,
   owner "works").
-- Latest load: "H1 styleframes Cycles v1", 17 stills `stills/NNNN_cy.jpg`, page version `1797831498-31fd`.
+- Latest load: "H1 final v1" video (the owner's Cycles render v1.mp4 + bodycam HUD/captions via toonreel.bodycam with meta_v3, temporal blur off because the render already has motion blur). Before that: "H1 styleframes Cycles v1".
   Not yet reviewed by the owner. **1300 (the plate in the van) reads very dark**: offered to brighten it.
 
 ## Rendering status on the owner's PC
