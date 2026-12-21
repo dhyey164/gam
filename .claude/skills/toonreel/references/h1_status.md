@@ -55,3 +55,17 @@ Bodycam Files horror. 44.2 s, 30 fps, frames 1–1326, a hard cut to the van at 
 - `out/h1/final/H1_thumbnail.jpg`: **approved** by the owner ("Keep this one"). Made by `tools/h1_thumbnail.py`
   from frame 718 (plan in hand over the hatch, "THIS HOUSE HAS NO BASEMENT", red ring on the stove below,
   "SO WHO'S DOWN THERE?", REC/BODYCAM HUD, Anton font). Reuse this layout for future Bodycam Files covers.
+
+## Status: UPLOADED (Dec 21)
+The owner uploaded H1 v1. ScriptWriter briefly sent an "H1 v2" rewrite, then withdrew it: H1 is done, its board page
+is marked 🟢 uploaded. The harder-hitting hook rules went into the next episode instead:
+
+## Next: H2 "Forty-One Lights" (ScriptWriter board page p55, e1020–e1041; pre-approved)
+15 beats, ~60 s, C29 body-action camera, BODYCAM 02, 03:12 AM. Reuses the 10 s bodycam test
+(`scenes/horror_pov.py`: tiled flooded service tunnel, strip lights). New: cold open on a newer 41st light buzzing
+over black water with a still figure far under it, then a HUD rewind to 02:58 AM and a red alarm panel; stencilled
+10/20/30/40 at every tenth light; warm steaming water; a door with warm light under it and a tall thin man facing it
+whose feet stop our ripples dead (he stands ON the water); lights dying one by one behind us, then a tilted run past
+the stencils; ending in a quiet home kitchen where a laptop plays this footage, the paused frame shows him facing
+the lens, the screen goes dark and its reflection shows him behind the narrator. Cut, one sting.
+Needs: the full sheet from the board, Audio's VO/mix (owner pastes Audio's copy), then a blockout (stage 1).
