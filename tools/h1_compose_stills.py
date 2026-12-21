@@ -21,6 +21,13 @@ LABELS = {20: "Hook: the last house on the route, rain", 100: "The gas meter (to
 FIXED = {205: "v2", 1215: "v2", 1300: "v2",       # review rmxvq7rrn: blue torch + bleed, moonlit house, bread seated
          700: "v2"}                                  # review rmxvtv347: the plan pinched at its corner like the ref
 NAME = "H1 styleframes v3 (rmxvtv347 fix: the plan held at 700)"
+# --src DIR --suffix S --name N: compose another set (e.g. the Cycles stills) under new file names
+if "--src" in sys.argv:
+    SRC = sys.argv[sys.argv.index("--src") + 1]
+    OUT = os.path.join(SRC, "ov")
+    sfx = sys.argv[sys.argv.index("--suffix") + 1]
+    FIXED = {f: sfx for f in LABELS}
+    NAME = sys.argv[sys.argv.index("--name") + 1]
 meta = json.load(open(META))
 fr = sorted(int(f[:4]) for f in os.listdir(SRC) if f[:4].isdigit() and f.endswith(".png"))
 os.makedirs(OUT, exist_ok=True)
@@ -35,7 +42,7 @@ for f in fr:
     im.save(os.path.join(OUT, f"ov_{f:04d}.png"))
     fn = f"stills/{f:04d}" + (f"_{FIXED[f]}" if f in FIXED else "") + ".jpg"
     im.convert("RGB").save(os.path.join(REV, fn), quality=90)
-    lab = LABELS.get(f, f"f{f}") + (" (fixed)" if f in FIXED else "")
+    lab = LABELS.get(f, f"f{f}") + (" (fixed)" if f in FIXED and "--src" not in sys.argv else "")
     items.append({"file": fn, "frame": f, "label": lab})
 json.dump({"name": NAME, "fps": 30, "frames": 1326, "mode": "stills",
            "stills": {"name": NAME, "items": items}}, open(os.path.join(REV, "review.json"), "w"), indent=1)
