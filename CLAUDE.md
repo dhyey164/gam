@@ -17,6 +17,18 @@ gated on the owner's approval:
 3. **Styleframes.** Shaded stills of every key beat, per the design bible.
 4. **Render locally** on the owner's machine (not the cloud): it is much faster. Hand over the exact commands
    (or run them via Remote Control when a folder is attached).
+   **Final renders are Cycles** (owner, Dec 21 2026, H1: "make sure these are done in all the videos"):
+   - Relight the scene for Cycles first: it bounces light for real, so drop EEVEE's fake fill/bounce lights and bring
+     practicals and emissive bulbs down until the mood matches the approved stills (H1: `CYCLES_LIGHT`/`CYCLES_EMIT`).
+     Check the relight with Cycles stills of the key beats before the owner renders.
+   - Settings come from `toonreel/render_cycles.py` (`cycles_settings`): GPU, **persistent data on**, a **20 s per-frame
+     time limit**, adaptive sampling + OpenImageDenoise, lean bounces and volume steps.
+   - Deliver one self-contained `.blend` (`save_owner_blend`: full 1080×1920, PNG frames into `//<name>_frames/`,
+     compressed). Scenes take `--engine cycles --blend <path>`. Cloud CPU stills pass `--seconds 0`.
+   - Hand over the Windows command with Blender's full path and the file's full path (Blender is not on the owner's
+     PATH and the console opens in System32), and remind them to pick the GPU (OptiX/HIP) in Preferences → System once;
+     no `--factory-startup` for Cycles (it would skip that setting and render on the CPU):
+     `"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b "%USERPROFILE%\Downloads\<file>.blend" -a`
 
 Always: follow the design bible (`docs/koi_design_bible/`) and make it **fun and engaging to watch**:
 something new on screen every 1–2 s, characters with personality (anticipation, squash, little reactions),

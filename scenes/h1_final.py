@@ -1148,7 +1148,7 @@ CYCLES_EMIT = {"base_ceiling_fitting_bulb": 0.35, "stair_bulb_bulb": 0.5, "EMIT_
                "EMIT_screen": 0.6}
 
 
-def to_cycles(scene, samples=128):
+def to_cycles(scene, samples=128, seconds=None):
     from toonreel.toon import action_fcurves
     for name, k in CYCLES_LIGHT.items():
         ld = bpy.data.lights.get(name)
@@ -1184,20 +1184,8 @@ def to_cycles(scene, samples=128):
                             kp.co.y *= k
                             kp.handle_left.y *= k
                             kp.handle_right.y *= k
-    scene.render.engine = "CYCLES"
-    c = scene.cycles
-    c.samples = samples
-    c.use_adaptive_sampling = True
-    c.adaptive_threshold = 0.02
-    c.use_denoising = True
-    c.denoiser = "OPENIMAGEDENOISE"
-    c.max_bounces, c.diffuse_bounces, c.glossy_bounces = 8, 3, 3
-    c.transmission_bounces, c.transparent_max_bounces, c.volume_bounces = 6, 16, 1
-    c.volume_step_rate = 4.0                         # the thin wet-air haze: coarse steps are enough
-    c.caustics_reflective = c.caustics_refractive = False
-    c.blur_glossy = 1.0                              # tames fireflies off the wet glass and floor
-    scene.render.use_persistent_data = True          # the set is built once, not per frame
-    c.time_limit = CYCLES_SECONDS                    # owner, Dec 21: each frame stops sampling at 20 s
+    from toonreel.render_cycles import cycles_settings
+    cycles_settings(scene, samples=samples, seconds=CYCLES_SECONDS if seconds is None else seconds)
 
 
 def main():
@@ -1212,6 +1200,8 @@ def main():
     ap.add_argument("--blend", default=None)
     ap.add_argument("--draft", action="store_true", help="coarse volumes (look tests only)")
     ap.add_argument("--engine", default="eevee", choices=("eevee", "cycles"))
+    ap.add_argument("--seconds", type=float, default=None,
+                    help="Cycles per-frame time limit (default CYCLES_SECONDS; 0 = none, for cloud CPU stills)")
     a = ap.parse_args(argv)
     _RENDER.update(samples=a.samples)
     s = Scene()
@@ -1219,11 +1209,16 @@ def main():
     scene = bpy.context.scene
     scene.render.resolution_percentage = a.scale
     if a.engine == "cycles":
-        to_cycles(scene, samples=a.samples)
+        to_cycles(scene, samples=a.samples, seconds=a.seconds)
     if a.draft:
         scene.eevee.volumetric_tile_size = "16"
         scene.eevee.volumetric_samples = 16
     print(f"frames: {FRAMES}  objects: {len(bpy.data.objects)}")
+    if a.blend and a.engine == "cycles":                  # the owner's render file (toonreel.render_cycles)
+        from toonreel.render_cycles import save_owner_blend
+        save_owner_blend(scene, a.blend, frames_dir="H1_frames")
+        print("saved", a.blend)
+        return
     if a.blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.blend))
         print("saved", a.blend)
