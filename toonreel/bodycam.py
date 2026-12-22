@@ -5,7 +5,7 @@ The 3D camera stays on clean eased moves (the QA gate measures those). This pass
   - chest-cam motion: a slow breathing sway always, plus a walk bob on the scene's walk spans (2D, from meta)
   - HUD: "● REC  BODYCAM 05", the date and a running 07:48 PM clock, a battery (2 bars, 1 bar after the cut)
   - a tape glitch on the cut (the story's time jump) and REC stopping on the last frames
-  - beat chip, subtitles from the locked line timings, the scene's labels (e.g. "NO BASEMENT" on the plan)
+  - subtitles (beat chips only when meta has "beat_chips": blockout review aid, never in finals) from the locked line timings, the scene's labels (e.g. "NO BASEMENT" on the plan)
 
     .venv/bin/python -m toonreel.bodycam --frames out/h1/block50_v1 --meta out/h1/meta_v1.json \
         --out out/h1/comp50_v1 [--audio out/h1/h1_mix.wav] --mp4 out/h1/h1_blockout_v1.mp4
@@ -146,7 +146,8 @@ def frame(src, f, meta, fonts, rng):
     for ln in meta["lines"]:
         spans = ln.get("split") or [[ln["t0"], ln["t1"]]]
         if ln["t0"] - 0.1 <= t <= ln["t1"] + 0.35:
-            chip = ln.get("beat", "").upper()
+            # beat chips (HOOK / BUILD / ...) are a blockout review aid only: never in a final (owner, Dec 22)
+            chip = ln.get("beat", "").upper() if meta.get("beat_chips") else ""
             if chip:
                 cw = d.textlength(chip, font=chip_f) + 24 * k
                 d.rounded_rectangle((pad, pad + 48 * k, pad + cw, pad + 84 * k), radius=10 * k, fill=(20, 22, 38))

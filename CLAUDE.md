@@ -139,6 +139,9 @@ Each one has an automated check in `toonreel/qa.py` where possible. The rest are
   Module: `toonreel/sunny_audio.py`.
 - **Voice:** ElevenLabs connector (voice "Ryan" for koi). Never ask for or store API keys. Use the connector.
 - **Format:** 1080×1920, 30 fps, about 30 s. Big readable label chips. Narration-driven beats.
+- **No structure tags on screen** (owner, Dec 22, on the H1 final: "why did you add these hook and build text"). Beat
+  names (HOOK, BUILD, THREAT, REVEAL, LOOP) are for our blockout reviews only; final videos, thumbnails and styleframes
+  meant as finals never show them. Labels that name things in the story (e.g. "NO BASEMENT" on the plan) stay.
 - **Reference:** `docs/koi_design_bible/` (palette, materials, lighting, camera language).
 
 ## Video review loop
